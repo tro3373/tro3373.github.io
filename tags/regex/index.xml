@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>regex on tac lifelog</title>
+    <link>https://tro3373.github.io/tags/regex/</link>
+    <description>Recent content in regex on tac lifelog</description>
+    <image>
+      <title>tac lifelog</title>
+      <url>https://tro3373.github.io/favicon.png</url>
+      <link>https://tro3373.github.io/favicon.png</link>
+    </image>
+    <generator>Hugo</generator>
+    <language>ja</language>
+    <lastBuildDate>Sat, 28 Nov 2026 13:36:54 +0900</lastBuildDate>
+    <atom:link href="https://tro3373.github.io/tags/regex/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>単語境界と character class が日本語に当たる範囲</title>
+      <link>https://tro3373.github.io/posts/2026/2026-11-28-regex-japanese-locale/</link>
+      <pubDate>Sat, 28 Nov 2026 13:36:54 +0900</pubDate>
+      <guid>https://tro3373.github.io/posts/2026/2026-11-28-regex-japanese-locale/</guid>
+      <description>&lt;h2 id=&#34;結論&#34;&gt;結論&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;正規表現が何を 1 文字とし、どの文字を単語の文字や数字に数えるかは、ロケールと正規表現の実装が決める。日本語を含む入力では、同じ式でもロケールで一致が変わり、どちらの結果もエラーにならない&lt;/li&gt;
+&lt;li&gt;GNU grep の &lt;code&gt;-w&lt;/code&gt; と &lt;code&gt;\b&lt;/code&gt; は、UTF-8 のロケールでは漢字とかなも単語の文字に数える。&lt;code&gt;このAPIを使う&lt;/code&gt; の &lt;code&gt;API&lt;/code&gt; にも、&lt;code&gt;山田の件&lt;/code&gt; の &lt;code&gt;山田&lt;/code&gt; にも当たらない。英数字の語は ASCII の英数字を境界にした式で、日本語の語は部分一致で探す&lt;/li&gt;
+&lt;li&gt;C ロケールの &lt;code&gt;[...]&lt;/code&gt; は、全角文字を byte の集合として読む。grep では同じ byte を含む別の文字の行まで数え、bash の &lt;code&gt;[[ =~ ]]&lt;/code&gt; では一致しなくなる。全角文字は &lt;code&gt;[...]&lt;/code&gt; に入れず、&lt;code&gt;-e&lt;/code&gt; で並べるか &lt;code&gt;(：|:)&lt;/code&gt; と書く&lt;/li&gt;
+&lt;li&gt;grep 3.12 の &lt;code&gt;-P&lt;/code&gt; では、&lt;code&gt;\w&lt;/code&gt; と &lt;code&gt;\b&lt;/code&gt; はロケールに従い、&lt;code&gt;\d&lt;/code&gt; は ASCII の数字にだけ当たる。Python の &lt;code&gt;re&lt;/code&gt; は、str のパターンの &lt;code&gt;\d&lt;/code&gt; が全角数字にも当たる。数字の形を検査するなら &lt;code&gt;[0-9]&lt;/code&gt; と書く&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;以下は GNU grep 3.12 / PCRE2 10.49 / GNU bash 5.3.20 / glibc 2.44 / Python 3.12.0 / Linux x86_64 で実測した。&lt;/p&gt;</description>
+    </item>
+  </channel>
+</rss>
