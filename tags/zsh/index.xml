@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>zsh on tac lifelog</title>
+    <link>https://tro3373.github.io/tags/zsh/</link>
+    <description>Recent content in zsh on tac lifelog</description>
+    <image>
+      <title>tac lifelog</title>
+      <url>https://tro3373.github.io/favicon.png</url>
+      <link>https://tro3373.github.io/favicon.png</link>
+    </image>
+    <generator>Hugo</generator>
+    <language>ja</language>
+    <lastBuildDate>Thu, 17 Dec 2026 21:34:30 +0900</lastBuildDate>
+    <atom:link href="https://tro3373.github.io/tags/zsh/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>direnv の値は cron や bash -c には入らない</title>
+      <link>https://tro3373.github.io/posts/2026/2026-11-27-direnv-env-load-paths-exit-zero/</link>
+      <pubDate>Fri, 27 Nov 2026 13:38:48 +0900</pubDate>
+      <guid>https://tro3373.github.io/posts/2026/2026-11-27-direnv-env-load-paths-exit-zero/</guid>
+      <description>&lt;p&gt;direnv は、ディレクトリごとに環境変数を切り替えるツール。ディレクトリに &lt;code&gt;.envrc&lt;/code&gt; というファイルを置くと、その下で作業する間だけ、そこに書いた環境変数が入る。
+値が入らない場面と、読み込みに失敗してもエラーで止まらない場面がある。この記事では、そうした落とし穴を、動く最小の例とその出力で示す。&lt;/p&gt;
+&lt;p&gt;以下は direnv 2.38.2 / zsh 5.9.2 / GNU bash 5.3.20 / Linux x86_64 で確かめた。&lt;/p&gt;
+&lt;h2 id=&#34;まずdirenv-の基本的な使い方&#34;&gt;まず、direnv の基本的な使い方&lt;/h2&gt;
+&lt;h3 id=&#34;例を試す準備&#34;&gt;例を試す準備&lt;/h3&gt;
+&lt;p&gt;コードは、どれも次の 2 行で作った一時ディレクトリで、上から順に実行した。
+&lt;code&gt;XDG_CONFIG_HOME&lt;/code&gt; と &lt;code&gt;XDG_DATA_HOME&lt;/code&gt; を一時ディレクトリに向けて、手元の direnv の設定と許可の記録を使わないようにしている (既定はそれぞれ &lt;code&gt;~/.config&lt;/code&gt; と &lt;code&gt;~/.local/share&lt;/code&gt;)。
+出力に出る一時ディレクトリのパスは &lt;code&gt;&amp;lt;tmp&amp;gt;&lt;/code&gt; と書く。&lt;/p&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-sh&#34; data-lang=&#34;sh&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;nb&#34;&gt;cd&lt;/span&gt; &lt;span class=&#34;s2&#34;&gt;&amp;#34;&lt;/span&gt;&lt;span class=&#34;k&#34;&gt;$(&lt;/span&gt;mktemp -d&lt;span class=&#34;k&#34;&gt;)&lt;/span&gt;&lt;span class=&#34;s2&#34;&gt;&amp;#34;&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;nb&#34;&gt;export&lt;/span&gt; &lt;span class=&#34;nv&#34;&gt;XDG_CONFIG_HOME&lt;/span&gt;&lt;span class=&#34;o&#34;&gt;=&lt;/span&gt;&lt;span class=&#34;nv&#34;&gt;$PWD&lt;/span&gt;/config &lt;span class=&#34;nv&#34;&gt;XDG_DATA_HOME&lt;/span&gt;&lt;span class=&#34;o&#34;&gt;=&lt;/span&gt;&lt;span class=&#34;nv&#34;&gt;$PWD&lt;/span&gt;/data&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;h3 id=&#34;envrc-を書いて許可する&#34;&gt;&lt;code&gt;.envrc&lt;/code&gt; を書いて許可する&lt;/h3&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-sh&#34; data-lang=&#34;sh&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;mkdir demo &lt;span class=&#34;o&#34;&gt;&amp;amp;&amp;amp;&lt;/span&gt; &lt;span class=&#34;nb&#34;&gt;echo&lt;/span&gt; &lt;span class=&#34;s1&#34;&gt;&amp;#39;export FOO=1&amp;#39;&lt;/span&gt; &amp;gt; demo/.envrc
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;direnv &lt;span class=&#34;nb&#34;&gt;exec&lt;/span&gt; demo sh -c &lt;span class=&#34;s1&#34;&gt;&amp;#39;echo &amp;#34;FOO=$FOO&amp;#34;&amp;#39;&lt;/span&gt;    &lt;span class=&#34;c1&#34;&gt;# まだ許可していない&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;direnv allow demo
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;direnv &lt;span class=&#34;nb&#34;&gt;exec&lt;/span&gt; demo sh -c &lt;span class=&#34;s1&#34;&gt;&amp;#39;echo &amp;#34;FOO=$FOO&amp;#34;&amp;#39;&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-text&#34; data-lang=&#34;text&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;direnv: error &amp;lt;tmp&amp;gt;/demo/.envrc is blocked. Run `direnv allow` to approve its content
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;direnv: loading &amp;lt;tmp&amp;gt;/demo/.envrc
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;FOO=1&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;code&gt;.envrc&lt;/code&gt; には、&lt;code&gt;export FOO=1&lt;/code&gt; のような行を書く。bash のスクリプトとして評価される&lt;/li&gt;
+&lt;li&gt;新しい &lt;code&gt;.envrc&lt;/code&gt; と書き換えた &lt;code&gt;.envrc&lt;/code&gt; は、&lt;code&gt;direnv allow &amp;lt;ディレクトリ&amp;gt;&lt;/code&gt; で許可するまで評価されない。許可が無いと &lt;code&gt;is blocked&lt;/code&gt; のエラーになる。他人の repo に入っただけで、そこの &lt;code&gt;.envrc&lt;/code&gt; に書かれたコマンドが走らないようにするため&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;direnv exec &amp;lt;DIR&amp;gt; &amp;lt;コマンド&amp;gt;&lt;/code&gt; は、DIR の &lt;code&gt;.envrc&lt;/code&gt; を評価し、その環境でコマンドを起動する。&lt;code&gt;sh -c &#39;&amp;lt;文字列&amp;gt;&#39;&lt;/code&gt; は、文字列をシェルのコマンドとして実行する&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;&lt;code&gt;direnv:&lt;/code&gt; で始まる行は direnv のログで、stderr に出る。&lt;/p&gt;</description>
+    </item>
+    <item>
+      <title>zsh は引用符の無い変数を単語に分けない</title>
+      <link>https://tro3373.github.io/posts/2026/2026-11-24-bash-oneliners-differ-in-zsh/</link>
+      <pubDate>Tue, 24 Nov 2026 13:41:14 +0900</pubDate>
+      <guid>https://tro3373.github.io/posts/2026/2026-11-24-bash-oneliners-differ-in-zsh/</guid>
+      <description>&lt;p&gt;zsh は、bash と同じく、コマンドを 1 行ずつ読んで実行するシェル。書き方の多くは bash と同じだが、同じ 1 行でも結果が変わるものがある。
+この記事では、bash のつもりで書いた 1 行を zsh が読んだときの違いを、両方で走らせた出力を並べて示す。&lt;/p&gt;
+&lt;p&gt;以下は zsh 5.9.2 / GNU bash 5.3.20 / fzf 0.74.4 / Linux x86_64 で実測した。
+zsh は &lt;code&gt;-f&lt;/code&gt; (&lt;code&gt;.zshrc&lt;/code&gt; などの起動ファイルを読まない) で起動し、設定に左右されない既定の挙動を測った。&lt;/p&gt;
+&lt;h2 id=&#34;まずzsh-の基本的な使い方&#34;&gt;まず、zsh の基本的な使い方&lt;/h2&gt;
+&lt;h3 id=&#34;同じ-1-行を-bash-と-zsh-に渡す&#34;&gt;同じ 1 行を bash と zsh に渡す&lt;/h3&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-sh&#34; data-lang=&#34;sh&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;bash -c &lt;span class=&#34;s1&#34;&gt;&amp;#39;echo hello&amp;#39;&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;zsh -fc &lt;span class=&#34;s1&#34;&gt;&amp;#39;echo hello&amp;#39;&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-text&#34; data-lang=&#34;text&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;hello
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;hello&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;p&gt;&lt;code&gt;-c &#39;&amp;lt;1 行&amp;gt;&#39;&lt;/code&gt; は、その文字列をコマンドとして実行して終わる指定。&lt;code&gt;zsh -fc&lt;/code&gt; は &lt;code&gt;-f&lt;/code&gt; と &lt;code&gt;-c&lt;/code&gt; をまとめた書き方で、&lt;code&gt;-f&lt;/code&gt; は &lt;code&gt;.zshrc&lt;/code&gt; などの起動ファイルを読まない。&lt;code&gt;.zshrc&lt;/code&gt; で挙動を変えていても、結果が変わらないようにするために付ける。
+1 行の全体は &lt;code&gt;&#39;...&#39;&lt;/code&gt; で囲む。&lt;code&gt;&amp;quot;...&amp;quot;&lt;/code&gt; で囲むと、&lt;code&gt;$v&lt;/code&gt; などを、渡す前に今のシェルが展開してしまう。
+違いを確かめるときは、同じ 1 行を &lt;code&gt;bash -c &#39;...&#39;&lt;/code&gt; と &lt;code&gt;zsh -fc &#39;...&#39;&lt;/code&gt; に渡して見比べる。この記事の例はこの形で書く。&lt;/p&gt;</description>
+    </item>
+    <item>
+      <title>tmux は設定の行を消してもキーバインドを消さない</title>
+      <link>https://tro3373.github.io/posts/2026/2026-10-02-tmux-server-state-silent-pitfalls/</link>
+      <pubDate>Fri, 02 Oct 2026 13:39:27 +0900</pubDate>
+      <guid>https://tro3373.github.io/posts/2026/2026-10-02-tmux-server-state-silent-pitfalls/</guid>
+      <description>&lt;p&gt;tmux は、1 つの端末の中に複数の画面を作り、端末を閉じてもその中のプログラムを動かし続ける道具。キー操作や見た目は、設定ファイル &lt;code&gt;.tmux.conf&lt;/code&gt; に書いて変える。
+tmux には、設定や指定が効いていないのにエラーを出さない挙動が多い。この記事では、そうした落とし穴を、打ったコマンドとその出力で示す。&lt;/p&gt;
+&lt;p&gt;落とし穴の節は tmux 3.7c / zsh 5.9.2 で、基本的な使い方の節の例は tmux 3.8 で実測した。&lt;code&gt;-L demo&lt;/code&gt; の付いたコード例は使い捨てのサーバに対して打つので、普段のサーバには触れない。付いていない例は、設定ファイルやスクリプトに書く形か、tmux の中で打つ形で、操作中のサーバに届く。&lt;/p&gt;
+&lt;h2 id=&#34;まずtmux-の基本的な使い方&#34;&gt;まず、tmux の基本的な使い方&lt;/h2&gt;
+&lt;h3 id=&#34;セッションウィンドウペイン&#34;&gt;セッション・ウィンドウ・ペイン&lt;/h3&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-console&#34; data-lang=&#34;console&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; tmux -L demo -f /dev/null new-session -d -s work
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; tmux -L demo new-window -t work
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; tmux -L demo split-window -t work
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; tmux -L demo list-panes -s -t work -F &lt;span class=&#34;s1&#34;&gt;&amp;#39;#{session_name}:#{window_index}.#{pane_index}&amp;#39;&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;work:0.0
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;work:1.0
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;work:1.1
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; tmux -L demo kill-server
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;p&gt;&lt;code&gt;new-session&lt;/code&gt; は &lt;code&gt;work&lt;/code&gt; という名前のセッションを作る。セッションの中にウィンドウ (タブに当たる画面) があり、ウィンドウを分割した 1 区画をペインと呼ぶ。&lt;code&gt;new-window&lt;/code&gt; でウィンドウが 2 つになり、&lt;code&gt;split-window&lt;/code&gt; で 2 つ目のウィンドウのペインが 2 つになった。ペインごとに 1 つのシェルかコマンドが動く。&lt;/p&gt;</description>
+    </item>
+  </channel>
+</rss>

@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>trap on tac lifelog</title>
+    <link>https://tro3373.github.io/tags/trap/</link>
+    <description>Recent content in trap on tac lifelog</description>
+    <image>
+      <title>tac lifelog</title>
+      <url>https://tro3373.github.io/favicon.png</url>
+      <link>https://tro3373.github.io/favicon.png</link>
+    </image>
+    <generator>Hugo</generator>
+    <language>ja</language>
+    <lastBuildDate>Thu, 17 Dec 2026 21:36:00 +0900</lastBuildDate>
+    <atom:link href="https://tro3373.github.io/tags/trap/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>EXIT trap の発火時、関数の local 変数はもう無い</title>
+      <link>https://tro3373.github.io/posts/2026/2026-11-05-bash-trap-cleanup-pitfalls/</link>
+      <pubDate>Thu, 05 Nov 2026 13:36:50 +0900</pubDate>
+      <guid>https://tro3373.github.io/posts/2026/2026-11-05-bash-trap-cleanup-pitfalls/</guid>
+      <description>&lt;p&gt;bash の &lt;code&gt;trap&lt;/code&gt; は、スクリプトが終わるときやシグナルを受けたときに実行するコマンドを、前もって登録しておく組み込みコマンド。一時ファイルの削除や、起動したサーバの停止のような後始末に使う。
+登録したコマンドが動くのは、書いた行ではなく後の時点になる。この記事では、その間に変数や登録内容が変わって後始末が失敗する例と、その対策を、最小のコードとその出力で示す。&lt;/p&gt;
+&lt;p&gt;以下は GNU bash 5.3.20 / Linux x86_64 で実測した。&lt;/p&gt;
+&lt;h2 id=&#34;まずbash-の-trap-の基本的な使い方&#34;&gt;まず、bash の trap の基本的な使い方&lt;/h2&gt;
+&lt;h3 id=&#34;終了時に後始末をする&#34;&gt;終了時に後始末をする&lt;/h3&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-bash&#34; data-lang=&#34;bash&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;c1&#34;&gt;# first.sh&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;nv&#34;&gt;tmp&lt;/span&gt;&lt;span class=&#34;o&#34;&gt;=&lt;/span&gt;&lt;span class=&#34;k&#34;&gt;$(&lt;/span&gt;mktemp&lt;span class=&#34;k&#34;&gt;)&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;nb&#34;&gt;trap&lt;/span&gt; &lt;span class=&#34;s1&#34;&gt;&amp;#39;rm -f &amp;#34;$tmp&amp;#34;; echo &amp;#34;消した&amp;#34;&amp;#39;&lt;/span&gt; EXIT
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;nb&#34;&gt;echo&lt;/span&gt; &lt;span class=&#34;s2&#34;&gt;&amp;#34;作業中&amp;#34;&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;nb&#34;&gt;exit&lt;/span&gt; &lt;span class=&#34;m&#34;&gt;3&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-console&#34; data-lang=&#34;console&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; bash first.sh&lt;span class=&#34;p&#34;&gt;;&lt;/span&gt; &lt;span class=&#34;nb&#34;&gt;echo&lt;/span&gt; &lt;span class=&#34;s2&#34;&gt;&amp;#34;rc=&lt;/span&gt;&lt;span class=&#34;nv&#34;&gt;$?&lt;/span&gt;&lt;span class=&#34;s2&#34;&gt;&amp;#34;&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;作業中
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;消した
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;rc=3
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;p&gt;&lt;code&gt;mktemp&lt;/code&gt; は空の一時ファイルを作り、その名前を出す。&lt;code&gt;$(cmd)&lt;/code&gt; (コマンド置換) は cmd の出力をその場に埋めるので、&lt;code&gt;tmp&lt;/code&gt; に名前が入る。
+&lt;code&gt;trap &#39;&amp;lt;コマンド&amp;gt;&#39; EXIT&lt;/code&gt; は、スクリプトが終わるときに &lt;code&gt;&amp;lt;コマンド&amp;gt;&lt;/code&gt; を実行するよう登録する。これを「EXIT に trap を張る」、登録したものを EXIT trap、実行されることを「発火する」と呼ぶ。
+途中で &lt;code&gt;exit&lt;/code&gt; しても後始末が動くので、&lt;code&gt;rm&lt;/code&gt; をスクリプトの末尾に書くより漏れにくい。&lt;/p&gt;
+&lt;p&gt;&lt;code&gt;rc=&lt;/code&gt; の後ろは終了コード。コマンドが終わるときに返す数値で、0 が成功、0 以外が失敗を表し、&lt;code&gt;$?&lt;/code&gt; で読む。EXIT trap が動いても、&lt;code&gt;exit 3&lt;/code&gt; の 3 はそのまま残っている。&lt;/p&gt;</description>
+    </item>
+  </channel>
+</rss>

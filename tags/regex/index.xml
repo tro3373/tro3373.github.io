@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>regex on tac lifelog</title>
+    <link>https://tro3373.github.io/tags/regex/</link>
+    <description>Recent content in regex on tac lifelog</description>
+    <image>
+      <title>tac lifelog</title>
+      <url>https://tro3373.github.io/favicon.png</url>
+      <link>https://tro3373.github.io/favicon.png</link>
+    </image>
+    <generator>Hugo</generator>
+    <language>ja</language>
+    <lastBuildDate>Thu, 17 Dec 2026 21:37:52 +0900</lastBuildDate>
+    <atom:link href="https://tro3373.github.io/tags/regex/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>grep -w は日本語の文中の英単語に当たらない</title>
+      <link>https://tro3373.github.io/posts/2026/2026-11-28-regex-japanese-locale/</link>
+      <pubDate>Sat, 28 Nov 2026 13:36:54 +0900</pubDate>
+      <guid>https://tro3373.github.io/posts/2026/2026-11-28-regex-japanese-locale/</guid>
+      <description>&lt;p&gt;grep は、ファイルや標準入力から、指定した文字の並びを含む行を探すコマンド。探す文字の並びは、正規表現という、文字の並びの形を表す式で書ける。
+日本語を含む入力では、同じ式でも、動かす環境と道具によって当たる行が変わる。この記事では、grep・bash・Python で起きる見落としと数え違いを、最小の例とその出力で示す。&lt;/p&gt;
+&lt;p&gt;コードと出力は GNU grep 3.12 / PCRE2 10.49 / GNU bash 5.3.20 / glibc 2.44 / Linux x86_64 で実測した。Python は、基本的な使い方の例が 3.14.10、落とし穴の例が 3.12.0。&lt;/p&gt;
+&lt;h2 id=&#34;まずgrep-と正規表現の基本的な使い方&#34;&gt;まず、grep と正規表現の基本的な使い方&lt;/h2&gt;
+&lt;h3 id=&#34;行を探す&#34;&gt;行を探す&lt;/h3&gt;
+&lt;p&gt;&lt;code&gt;grep &#39;&amp;lt;式&amp;gt;&#39; &amp;lt;ファイル&amp;gt;&lt;/code&gt; は、式に当たる部分がある行を出す。ファイルを書かなければ標準入力を読む。&lt;/p&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-sh&#34; data-lang=&#34;sh&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;nb&#34;&gt;printf&lt;/span&gt; &lt;span class=&#34;s1&#34;&gt;&amp;#39;%s\n&amp;#39;&lt;/span&gt; &lt;span class=&#34;s1&#34;&gt;&amp;#39;GET /index 200&amp;#39;&lt;/span&gt; &lt;span class=&#34;s1&#34;&gt;&amp;#39;GET /login 500&amp;#39;&lt;/span&gt; &lt;span class=&#34;s1&#34;&gt;&amp;#39;POST /login 200&amp;#39;&lt;/span&gt; &amp;gt; access.log
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;grep login access.log&lt;span class=&#34;p&#34;&gt;;&lt;/span&gt; &lt;span class=&#34;nb&#34;&gt;echo&lt;/span&gt; &lt;span class=&#34;s2&#34;&gt;&amp;#34;rc=&lt;/span&gt;&lt;span class=&#34;nv&#34;&gt;$?&lt;/span&gt;&lt;span class=&#34;s2&#34;&gt;&amp;#34;&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;grep &lt;span class=&#34;nb&#34;&gt;logout&lt;/span&gt; access.log&lt;span class=&#34;p&#34;&gt;;&lt;/span&gt; &lt;span class=&#34;nb&#34;&gt;echo&lt;/span&gt; &lt;span class=&#34;s2&#34;&gt;&amp;#34;rc=&lt;/span&gt;&lt;span class=&#34;nv&#34;&gt;$?&lt;/span&gt;&lt;span class=&#34;s2&#34;&gt;&amp;#34;&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-text&#34; data-lang=&#34;text&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;GET /login 500
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;POST /login 200
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;rc=0
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;rc=1&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;p&gt;&lt;code&gt;rc=&lt;/code&gt; は &lt;code&gt;echo &amp;quot;rc=$?&amp;quot;&lt;/code&gt; で出した、直前のコマンドの終了コード。grep は、当たる行があれば 0、無ければ 1 を返す。スクリプトでは、この終了コードで有無を判定する。&lt;/p&gt;
+&lt;h3 id=&#34;正規表現の記号&#34;&gt;正規表現の記号&lt;/h3&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-sh&#34; data-lang=&#34;sh&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;grep &lt;span class=&#34;s1&#34;&gt;&amp;#39;GET .* 200&amp;#39;&lt;/span&gt; access.log
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;nb&#34;&gt;echo&lt;/span&gt; ---
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;grep -E &lt;span class=&#34;s1&#34;&gt;&amp;#39;(GET|POST) /login&amp;#39;&lt;/span&gt; access.log
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;nb&#34;&gt;echo&lt;/span&gt; ---
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;grep -oE &lt;span class=&#34;s1&#34;&gt;&amp;#39;[0-9]+$&amp;#39;&lt;/span&gt; access.log&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-text&#34; data-lang=&#34;text&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;GET /index 200
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;---
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;GET /login 500
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;POST /login 200
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;---
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;200
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;500
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;200&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;table&gt;
+	&lt;thead&gt;
+			&lt;tr&gt;
+					&lt;th&gt;記号&lt;/th&gt;
+					&lt;th&gt;当たるもの&lt;/th&gt;
+			&lt;/tr&gt;
+	&lt;/thead&gt;
+	&lt;tbody&gt;
+			&lt;tr&gt;
+					&lt;td&gt;&lt;code&gt;.&lt;/code&gt;&lt;/td&gt;
+					&lt;td&gt;任意の 1 文字&lt;/td&gt;
+			&lt;/tr&gt;
+			&lt;tr&gt;
+					&lt;td&gt;&lt;code&gt;*&lt;/code&gt;&lt;/td&gt;
+					&lt;td&gt;直前のものの 0 回以上の繰り返し。&lt;code&gt;.*&lt;/code&gt; は、任意の文字の並び&lt;/td&gt;
+			&lt;/tr&gt;
+			&lt;tr&gt;
+					&lt;td&gt;&lt;code&gt;+&lt;/code&gt;&lt;/td&gt;
+					&lt;td&gt;直前のものの 1 回以上の繰り返し&lt;/td&gt;
+			&lt;/tr&gt;
+			&lt;tr&gt;
+					&lt;td&gt;&lt;code&gt;{4}&lt;/code&gt;&lt;/td&gt;
+					&lt;td&gt;直前のものの、ちょうど 4 回の繰り返し&lt;/td&gt;
+			&lt;/tr&gt;
+			&lt;tr&gt;
+					&lt;td&gt;&lt;code&gt;[0-9]&lt;/code&gt; &lt;code&gt;[A-Za-z]&lt;/code&gt;&lt;/td&gt;
+					&lt;td&gt;&lt;code&gt;[ ]&lt;/code&gt; の中に並べた文字か範囲の、どれか 1 文字&lt;/td&gt;
+			&lt;/tr&gt;
+			&lt;tr&gt;
+					&lt;td&gt;&lt;code&gt;[^0-9]&lt;/code&gt;&lt;/td&gt;
+					&lt;td&gt;&lt;code&gt;[ ]&lt;/code&gt; の中に並べたもの以外の 1 文字&lt;/td&gt;
+			&lt;/tr&gt;
+			&lt;tr&gt;
+					&lt;td&gt;&lt;code&gt;(A|B)&lt;/code&gt;&lt;/td&gt;
+					&lt;td&gt;&lt;code&gt;A&lt;/code&gt; か &lt;code&gt;B&lt;/code&gt; のどちらか&lt;/td&gt;
+			&lt;/tr&gt;
+			&lt;tr&gt;
+					&lt;td&gt;&lt;code&gt;^&lt;/code&gt; &lt;code&gt;$&lt;/code&gt;&lt;/td&gt;
+					&lt;td&gt;行の先頭、行の末尾&lt;/td&gt;
+			&lt;/tr&gt;
+			&lt;tr&gt;
+					&lt;td&gt;&lt;code&gt;\w&lt;/code&gt; &lt;code&gt;\d&lt;/code&gt;&lt;/td&gt;
+					&lt;td&gt;単語の文字、数字のどれか 1 文字。何がこれに入るかは、道具と環境で変わる&lt;/td&gt;
+			&lt;/tr&gt;
+			&lt;tr&gt;
+					&lt;td&gt;&lt;code&gt;\b&lt;/code&gt;&lt;/td&gt;
+					&lt;td&gt;単語の境界。文字でなく、位置に当たる&lt;/td&gt;
+			&lt;/tr&gt;
+	&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;p&gt;式は &lt;code&gt;&#39;...&#39;&lt;/code&gt; で囲む。囲まないと、&lt;code&gt;|&lt;/code&gt; &lt;code&gt;(&lt;/code&gt; &lt;code&gt;*&lt;/code&gt; &lt;code&gt;$&lt;/code&gt; を、grep に渡る前にシェルが自分の記号として読む。&lt;/p&gt;</description>
+    </item>
+  </channel>
+</rss>

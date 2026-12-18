@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>jsonpath on tac lifelog</title>
+    <link>https://tro3373.github.io/tags/jsonpath/</link>
+    <description>Recent content in jsonpath on tac lifelog</description>
+    <image>
+      <title>tac lifelog</title>
+      <url>https://tro3373.github.io/favicon.png</url>
+      <link>https://tro3373.github.io/favicon.png</link>
+    </image>
+    <generator>Hugo</generator>
+    <language>ja</language>
+    <lastBuildDate>Fri, 18 Dec 2026 09:01:56 +0900</lastBuildDate>
+    <atom:link href="https://tro3373.github.io/tags/jsonpath/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>hurl の変数はファイルをまたがない</title>
+      <link>https://tro3373.github.io/posts/2026/2026-10-23-hurl-variables-jsonpath-pitfalls/</link>
+      <pubDate>Fri, 23 Oct 2026 13:38:07 +0900</pubDate>
+      <guid>https://tro3373.github.io/posts/2026/2026-10-23-hurl-variables-jsonpath-pitfalls/</guid>
+      <description>&lt;p&gt;hurl は、HTTP の要求と、応答に期待する内容をテキストファイルに書き、その順に送って検査するコマンド。API のテストに使う。
+hurl では、変数がファイルをまたいで届かない、渡した値の文字が変わる、応答の件数が変わると同じ検査が落ちる、といったことが起きる。この記事では、それを最小のファイルとその出力で示す。&lt;/p&gt;
+&lt;p&gt;基本的な使い方の例は hurl 8.1.0 / bash 5.3.20、落とし穴の例は hurl 8.0.1 / bash 5.3.15 で、どちらも linux/amd64 で実測した。要求は手元で立てたサーバ (&lt;code&gt;/echo&lt;/code&gt; は受けた要求の &lt;code&gt;X-&lt;/code&gt; ヘッダを JSON で返し、それ以外のパスは同名の JSON ファイルを返す) に送った。&lt;/p&gt;
+&lt;h2 id=&#34;まずhurl-の基本的な使い方&#34;&gt;まず、hurl の基本的な使い方&lt;/h2&gt;
+&lt;h3 id=&#34;要求を送り応答を検査する&#34;&gt;要求を送り、応答を検査する&lt;/h3&gt;
+&lt;p&gt;サーバは &lt;code&gt;/item.json&lt;/code&gt; に次の JSON を返す。&lt;/p&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-json&#34; data-lang=&#34;json&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;p&#34;&gt;{&lt;/span&gt;&lt;span class=&#34;nt&#34;&gt;&amp;#34;id&amp;#34;&lt;/span&gt;&lt;span class=&#34;p&#34;&gt;:&lt;/span&gt;&lt;span class=&#34;mi&#34;&gt;7&lt;/span&gt;&lt;span class=&#34;p&#34;&gt;,&lt;/span&gt;&lt;span class=&#34;nt&#34;&gt;&amp;#34;name&amp;#34;&lt;/span&gt;&lt;span class=&#34;p&#34;&gt;:&lt;/span&gt;&lt;span class=&#34;s2&#34;&gt;&amp;#34;pen&amp;#34;&lt;/span&gt;&lt;span class=&#34;p&#34;&gt;,&lt;/span&gt;&lt;span class=&#34;nt&#34;&gt;&amp;#34;tags&amp;#34;&lt;/span&gt;&lt;span class=&#34;p&#34;&gt;:[&lt;/span&gt;&lt;span class=&#34;s2&#34;&gt;&amp;#34;blue&amp;#34;&lt;/span&gt;&lt;span class=&#34;p&#34;&gt;,&lt;/span&gt;&lt;span class=&#34;s2&#34;&gt;&amp;#34;red&amp;#34;&lt;/span&gt;&lt;span class=&#34;p&#34;&gt;],&lt;/span&gt;&lt;span class=&#34;nt&#34;&gt;&amp;#34;sizes&amp;#34;&lt;/span&gt;&lt;span class=&#34;p&#34;&gt;:[{&lt;/span&gt;&lt;span class=&#34;nt&#34;&gt;&amp;#34;cm&amp;#34;&lt;/span&gt;&lt;span class=&#34;p&#34;&gt;:&lt;/span&gt;&lt;span class=&#34;mi&#34;&gt;10&lt;/span&gt;&lt;span class=&#34;p&#34;&gt;,&lt;/span&gt;&lt;span class=&#34;nt&#34;&gt;&amp;#34;stock&amp;#34;&lt;/span&gt;&lt;span class=&#34;p&#34;&gt;:&lt;/span&gt;&lt;span class=&#34;mi&#34;&gt;3&lt;/span&gt;&lt;span class=&#34;p&#34;&gt;},{&lt;/span&gt;&lt;span class=&#34;nt&#34;&gt;&amp;#34;cm&amp;#34;&lt;/span&gt;&lt;span class=&#34;p&#34;&gt;:&lt;/span&gt;&lt;span class=&#34;mi&#34;&gt;15&lt;/span&gt;&lt;span class=&#34;p&#34;&gt;,&lt;/span&gt;&lt;span class=&#34;nt&#34;&gt;&amp;#34;stock&amp;#34;&lt;/span&gt;&lt;span class=&#34;p&#34;&gt;:&lt;/span&gt;&lt;span class=&#34;mi&#34;&gt;0&lt;/span&gt;&lt;span class=&#34;p&#34;&gt;}]}&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;p&gt;要求と、期待する応答を 1 つのファイルに書く。&lt;/p&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    &lt;span class=&#34;codeblock--name&#34;&gt;item.hurl&lt;/span&gt;
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-text&#34; data-lang=&#34;text&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;GET http://127.0.0.1:8765/item.json
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;HTTP 200
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;[Asserts]
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;jsonpath &amp;#34;$.name&amp;#34; == &amp;#34;pen&amp;#34;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-text&#34; data-lang=&#34;text&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;$ hurl item.hurl; echo &amp;#34;exit=$?&amp;#34;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;{&amp;#34;id&amp;#34;:7,&amp;#34;name&amp;#34;:&amp;#34;pen&amp;#34;,&amp;#34;tags&amp;#34;:[&amp;#34;blue&amp;#34;,&amp;#34;red&amp;#34;],&amp;#34;sizes&amp;#34;:[{&amp;#34;cm&amp;#34;:10,&amp;#34;stock&amp;#34;:3},{&amp;#34;cm&amp;#34;:15,&amp;#34;stock&amp;#34;:0}]}
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;exit=0&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;ul&gt;
+&lt;li&gt;1 行目: 送る要求。メソッドと URL を書く。ヘッダを付けるなら、すぐ下の行に &lt;code&gt;名前: 値&lt;/code&gt; の形で書く&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;HTTP 200&lt;/code&gt;: 期待する応答のステータス。ここから下は、応答についての記述になる&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;[Asserts]&lt;/code&gt;: 応答の検査 (assert) を 1 行に 1 つ書くセクション。&lt;code&gt;[...]&lt;/code&gt; の行で始まるまとまりをセクションと呼ぶ&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;すべて通ると、最後の応答の本文を出して exit 0 で終わる。&lt;code&gt;--no-output&lt;/code&gt; を付けると、本文を出さない。
+検査が落ちると、期待した値 (&lt;code&gt;expected&lt;/code&gt;) と実際の値 (&lt;code&gt;actual&lt;/code&gt;) を出す。item.hurl の &lt;code&gt;&amp;quot;pen&amp;quot;&lt;/code&gt; を &lt;code&gt;&amp;quot;cup&amp;quot;&lt;/code&gt; に変えた fail.hurl を走らせる。&lt;/p&gt;</description>
+    </item>
+  </channel>
+</rss>

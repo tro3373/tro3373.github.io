@@ -1,0 +1,371 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>bash on tac lifelog</title>
+    <link>https://tro3373.github.io/tags/bash/</link>
+    <description>Recent content in bash on tac lifelog</description>
+    <image>
+      <title>tac lifelog</title>
+      <url>https://tro3373.github.io/favicon.png</url>
+      <link>https://tro3373.github.io/favicon.png</link>
+    </image>
+    <generator>Hugo</generator>
+    <language>ja</language>
+    <lastBuildDate>Fri, 18 Dec 2026 09:01:56 +0900</lastBuildDate>
+    <atom:link href="https://tro3373.github.io/tags/bash/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>pkill -f は自分を起動したシェルも止める</title>
+      <link>https://tro3373.github.io/posts/2026/2026-12-16-shell-signals-and-process-groups/</link>
+      <pubDate>Wed, 16 Dec 2026 13:41:16 +0900</pubDate>
+      <guid>https://tro3373.github.io/posts/2026/2026-12-16-shell-signals-and-process-groups/</guid>
+      <description>&lt;p&gt;シグナルは、動いているプロセスに「止まれ」などの合図を送る OS の仕組み。端末の Ctrl-C も、&lt;code&gt;kill&lt;/code&gt; や &lt;code&gt;pkill&lt;/code&gt; も、シグナルを送っている。
+シグナルは、止めたい相手のほかにも届くことがある。この記事では、シェルからプロセスを起動して止めるときの落とし穴を、動く最小の例とその出力で示す。&lt;/p&gt;
+&lt;p&gt;以下は GNU bash 5.3.20 / procps-ng 4.0.7 (&lt;code&gt;pkill&lt;/code&gt; と &lt;code&gt;pgrep&lt;/code&gt;) / GNU coreutils 9.12 (&lt;code&gt;timeout&lt;/code&gt;) / util-linux 2.42.4 (&lt;code&gt;setsid&lt;/code&gt;) / Python 3.14.10 / Go 1.27.3 / Linux x86_64 で実測した。&lt;/p&gt;
+&lt;h2 id=&#34;まずシグナルとプロセスグループの基本的な使い方&#34;&gt;まず、シグナルとプロセスグループの基本的な使い方&lt;/h2&gt;
+&lt;h3 id=&#34;プロセスを起動してkill-で止める&#34;&gt;プロセスを起動して、&lt;code&gt;kill&lt;/code&gt; で止める&lt;/h3&gt;
+&lt;p&gt;次の内容を &lt;code&gt;kill.sh&lt;/code&gt; に書き、&lt;code&gt;bash kill.sh&lt;/code&gt; で実行する。&lt;/p&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-bash&#34; data-lang=&#34;bash&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;sleep &lt;span class=&#34;m&#34;&gt;100&lt;/span&gt; &lt;span class=&#34;p&#34;&gt;&amp;amp;&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;nv&#34;&gt;pid&lt;/span&gt;&lt;span class=&#34;o&#34;&gt;=&lt;/span&gt;&lt;span class=&#34;nv&#34;&gt;$!&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;nb&#34;&gt;kill&lt;/span&gt; &lt;span class=&#34;s2&#34;&gt;&amp;#34;&lt;/span&gt;&lt;span class=&#34;nv&#34;&gt;$pid&lt;/span&gt;&lt;span class=&#34;s2&#34;&gt;&amp;#34;&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;nb&#34;&gt;wait&lt;/span&gt; &lt;span class=&#34;s2&#34;&gt;&amp;#34;&lt;/span&gt;&lt;span class=&#34;nv&#34;&gt;$pid&lt;/span&gt;&lt;span class=&#34;s2&#34;&gt;&amp;#34;&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;nb&#34;&gt;echo&lt;/span&gt; &lt;span class=&#34;s2&#34;&gt;&amp;#34;rc=&lt;/span&gt;&lt;span class=&#34;nv&#34;&gt;$?&lt;/span&gt;&lt;span class=&#34;s2&#34;&gt;&amp;#34;&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-text&#34; data-lang=&#34;text&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;rc=143&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;code&gt;&amp;amp;&lt;/code&gt; を付けたコマンドは background で動く。シェルは終わりを待たずに次の行へ進む。&lt;code&gt;&amp;amp;&lt;/code&gt; を付けないコマンドは foreground で動き、シェルは終わるまで待つ&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;$!&lt;/code&gt; には、最後に &lt;code&gt;&amp;amp;&lt;/code&gt; で起動したプロセスの PID (プロセスの番号) が入る&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;kill &amp;lt;PID&amp;gt;&lt;/code&gt; は、そのプロセスにシグナルを送る。何も指定しなければ SIGTERM を送る。&lt;code&gt;kill -INT &amp;lt;PID&amp;gt;&lt;/code&gt; のように、送るシグナルを選べる&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;wait &amp;lt;PID&amp;gt;&lt;/code&gt; は、そのプロセスが終わるのを待ち、その終了コードを返す&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;シグナルで止まったプロセスの終了コードは 128 + シグナル番号。SIGTERM は 15 番なので 143 になる。SIGINT (2 番) は 130、SIGKILL (9 番) は 137 になる。&lt;/p&gt;</description>
+    </item>
+    <item>
+      <title>grep -w は日本語の文中の英単語に当たらない</title>
+      <link>https://tro3373.github.io/posts/2026/2026-11-28-regex-japanese-locale/</link>
+      <pubDate>Sat, 28 Nov 2026 13:36:54 +0900</pubDate>
+      <guid>https://tro3373.github.io/posts/2026/2026-11-28-regex-japanese-locale/</guid>
+      <description>&lt;p&gt;grep は、ファイルや標準入力から、指定した文字の並びを含む行を探すコマンド。探す文字の並びは、正規表現という、文字の並びの形を表す式で書ける。
+日本語を含む入力では、同じ式でも、動かす環境と道具によって当たる行が変わる。この記事では、grep・bash・Python で起きる見落としと数え違いを、最小の例とその出力で示す。&lt;/p&gt;
+&lt;p&gt;コードと出力は GNU grep 3.12 / PCRE2 10.49 / GNU bash 5.3.20 / glibc 2.44 / Linux x86_64 で実測した。Python は、基本的な使い方の例が 3.14.10、落とし穴の例が 3.12.0。&lt;/p&gt;
+&lt;h2 id=&#34;まずgrep-と正規表現の基本的な使い方&#34;&gt;まず、grep と正規表現の基本的な使い方&lt;/h2&gt;
+&lt;h3 id=&#34;行を探す&#34;&gt;行を探す&lt;/h3&gt;
+&lt;p&gt;&lt;code&gt;grep &#39;&amp;lt;式&amp;gt;&#39; &amp;lt;ファイル&amp;gt;&lt;/code&gt; は、式に当たる部分がある行を出す。ファイルを書かなければ標準入力を読む。&lt;/p&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-sh&#34; data-lang=&#34;sh&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;nb&#34;&gt;printf&lt;/span&gt; &lt;span class=&#34;s1&#34;&gt;&amp;#39;%s\n&amp;#39;&lt;/span&gt; &lt;span class=&#34;s1&#34;&gt;&amp;#39;GET /index 200&amp;#39;&lt;/span&gt; &lt;span class=&#34;s1&#34;&gt;&amp;#39;GET /login 500&amp;#39;&lt;/span&gt; &lt;span class=&#34;s1&#34;&gt;&amp;#39;POST /login 200&amp;#39;&lt;/span&gt; &amp;gt; access.log
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;grep login access.log&lt;span class=&#34;p&#34;&gt;;&lt;/span&gt; &lt;span class=&#34;nb&#34;&gt;echo&lt;/span&gt; &lt;span class=&#34;s2&#34;&gt;&amp;#34;rc=&lt;/span&gt;&lt;span class=&#34;nv&#34;&gt;$?&lt;/span&gt;&lt;span class=&#34;s2&#34;&gt;&amp;#34;&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;grep &lt;span class=&#34;nb&#34;&gt;logout&lt;/span&gt; access.log&lt;span class=&#34;p&#34;&gt;;&lt;/span&gt; &lt;span class=&#34;nb&#34;&gt;echo&lt;/span&gt; &lt;span class=&#34;s2&#34;&gt;&amp;#34;rc=&lt;/span&gt;&lt;span class=&#34;nv&#34;&gt;$?&lt;/span&gt;&lt;span class=&#34;s2&#34;&gt;&amp;#34;&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-text&#34; data-lang=&#34;text&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;GET /login 500
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;POST /login 200
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;rc=0
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;rc=1&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;p&gt;&lt;code&gt;rc=&lt;/code&gt; は &lt;code&gt;echo &amp;quot;rc=$?&amp;quot;&lt;/code&gt; で出した、直前のコマンドの終了コード。grep は、当たる行があれば 0、無ければ 1 を返す。スクリプトでは、この終了コードで有無を判定する。&lt;/p&gt;
+&lt;h3 id=&#34;正規表現の記号&#34;&gt;正規表現の記号&lt;/h3&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-sh&#34; data-lang=&#34;sh&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;grep &lt;span class=&#34;s1&#34;&gt;&amp;#39;GET .* 200&amp;#39;&lt;/span&gt; access.log
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;nb&#34;&gt;echo&lt;/span&gt; ---
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;grep -E &lt;span class=&#34;s1&#34;&gt;&amp;#39;(GET|POST) /login&amp;#39;&lt;/span&gt; access.log
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;nb&#34;&gt;echo&lt;/span&gt; ---
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;grep -oE &lt;span class=&#34;s1&#34;&gt;&amp;#39;[0-9]+$&amp;#39;&lt;/span&gt; access.log&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-text&#34; data-lang=&#34;text&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;GET /index 200
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;---
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;GET /login 500
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;POST /login 200
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;---
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;200
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;500
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;200&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;table&gt;
+	&lt;thead&gt;
+			&lt;tr&gt;
+					&lt;th&gt;記号&lt;/th&gt;
+					&lt;th&gt;当たるもの&lt;/th&gt;
+			&lt;/tr&gt;
+	&lt;/thead&gt;
+	&lt;tbody&gt;
+			&lt;tr&gt;
+					&lt;td&gt;&lt;code&gt;.&lt;/code&gt;&lt;/td&gt;
+					&lt;td&gt;任意の 1 文字&lt;/td&gt;
+			&lt;/tr&gt;
+			&lt;tr&gt;
+					&lt;td&gt;&lt;code&gt;*&lt;/code&gt;&lt;/td&gt;
+					&lt;td&gt;直前のものの 0 回以上の繰り返し。&lt;code&gt;.*&lt;/code&gt; は、任意の文字の並び&lt;/td&gt;
+			&lt;/tr&gt;
+			&lt;tr&gt;
+					&lt;td&gt;&lt;code&gt;+&lt;/code&gt;&lt;/td&gt;
+					&lt;td&gt;直前のものの 1 回以上の繰り返し&lt;/td&gt;
+			&lt;/tr&gt;
+			&lt;tr&gt;
+					&lt;td&gt;&lt;code&gt;{4}&lt;/code&gt;&lt;/td&gt;
+					&lt;td&gt;直前のものの、ちょうど 4 回の繰り返し&lt;/td&gt;
+			&lt;/tr&gt;
+			&lt;tr&gt;
+					&lt;td&gt;&lt;code&gt;[0-9]&lt;/code&gt; &lt;code&gt;[A-Za-z]&lt;/code&gt;&lt;/td&gt;
+					&lt;td&gt;&lt;code&gt;[ ]&lt;/code&gt; の中に並べた文字か範囲の、どれか 1 文字&lt;/td&gt;
+			&lt;/tr&gt;
+			&lt;tr&gt;
+					&lt;td&gt;&lt;code&gt;[^0-9]&lt;/code&gt;&lt;/td&gt;
+					&lt;td&gt;&lt;code&gt;[ ]&lt;/code&gt; の中に並べたもの以外の 1 文字&lt;/td&gt;
+			&lt;/tr&gt;
+			&lt;tr&gt;
+					&lt;td&gt;&lt;code&gt;(A|B)&lt;/code&gt;&lt;/td&gt;
+					&lt;td&gt;&lt;code&gt;A&lt;/code&gt; か &lt;code&gt;B&lt;/code&gt; のどちらか&lt;/td&gt;
+			&lt;/tr&gt;
+			&lt;tr&gt;
+					&lt;td&gt;&lt;code&gt;^&lt;/code&gt; &lt;code&gt;$&lt;/code&gt;&lt;/td&gt;
+					&lt;td&gt;行の先頭、行の末尾&lt;/td&gt;
+			&lt;/tr&gt;
+			&lt;tr&gt;
+					&lt;td&gt;&lt;code&gt;\w&lt;/code&gt; &lt;code&gt;\d&lt;/code&gt;&lt;/td&gt;
+					&lt;td&gt;単語の文字、数字のどれか 1 文字。何がこれに入るかは、道具と環境で変わる&lt;/td&gt;
+			&lt;/tr&gt;
+			&lt;tr&gt;
+					&lt;td&gt;&lt;code&gt;\b&lt;/code&gt;&lt;/td&gt;
+					&lt;td&gt;単語の境界。文字でなく、位置に当たる&lt;/td&gt;
+			&lt;/tr&gt;
+	&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;p&gt;式は &lt;code&gt;&#39;...&#39;&lt;/code&gt; で囲む。囲まないと、&lt;code&gt;|&lt;/code&gt; &lt;code&gt;(&lt;/code&gt; &lt;code&gt;*&lt;/code&gt; &lt;code&gt;$&lt;/code&gt; を、grep に渡る前にシェルが自分の記号として読む。&lt;/p&gt;</description>
+    </item>
+    <item>
+      <title>bash の read は行頭と行末の空白を落とす</title>
+      <link>https://tro3373.github.io/posts/2026/2026-11-26-bash-read-command-substitution-whitespace/</link>
+      <pubDate>Thu, 26 Nov 2026 13:37:58 +0900</pubDate>
+      <guid>https://tro3373.github.io/posts/2026/2026-11-26-bash-read-command-substitution-whitespace/</guid>
+      <description>&lt;p&gt;bash の &lt;code&gt;read&lt;/code&gt; は、入力を 1 行読んで変数に入れる組み込みコマンド。ファイルの一覧を 1 行ずつ処理するときや、利用者に値を打たせるときに使う。
+bash には、テキストを受け渡す書き方がほかにも &lt;code&gt;$(...)&lt;/code&gt;、&lt;code&gt;&amp;lt;&amp;lt;&amp;lt;&lt;/code&gt;、heredoc とあり、どれも通るとテキストの形が少し変わる。この記事では、何がどう変わるかと、そのまま渡す書き方を、最小の例とその出力で示す。&lt;/p&gt;
+&lt;p&gt;以下は GNU bash 5.3.20 / jq 1.8.2 / curl 8.23.0 / GNU coreutils 9.12 / Linux x86_64 で実測した。&lt;/p&gt;
+&lt;h2 id=&#34;まずbash-の-read-の基本的な使い方&#34;&gt;まず、bash の read の基本的な使い方&lt;/h2&gt;
+&lt;h3 id=&#34;1-行を読んで変数に入れる&#34;&gt;1 行を読んで変数に入れる&lt;/h3&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-console&#34; data-lang=&#34;console&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; &lt;span class=&#34;nb&#34;&gt;printf&lt;/span&gt; &lt;span class=&#34;s1&#34;&gt;&amp;#39;hello\n&amp;#39;&lt;/span&gt; &amp;gt; in.txt
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; &lt;span class=&#34;nb&#34;&gt;read&lt;/span&gt; -r v &amp;lt; in.txt
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; &lt;span class=&#34;nb&#34;&gt;printf&lt;/span&gt; &lt;span class=&#34;s1&#34;&gt;&amp;#39;[%s]\n&amp;#39;&lt;/span&gt; &lt;span class=&#34;s2&#34;&gt;&amp;#34;&lt;/span&gt;&lt;span class=&#34;nv&#34;&gt;$v&lt;/span&gt;&lt;span class=&#34;s2&#34;&gt;&amp;#34;&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;[hello]
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;p&gt;&lt;code&gt;read -r v&lt;/code&gt; は、入力から 1 行読んで変数 &lt;code&gt;v&lt;/code&gt; に入れる。&lt;code&gt;&amp;lt; in.txt&lt;/code&gt; は、入力を端末でなくファイルから取る指定 (リダイレクト)。何も付けなければ、端末で打った 1 行を待つ。
+&lt;code&gt;printf &#39;[%s]\n&#39;&lt;/code&gt; は、値を &lt;code&gt;[ ]&lt;/code&gt; で囲んで表示する。&lt;code&gt;echo&lt;/code&gt; と違って前後の空白の有無が見えるので、この記事の例ではこの形で出す。&lt;/p&gt;</description>
+    </item>
+    <item>
+      <title>zsh は引用符の無い変数を単語に分けない</title>
+      <link>https://tro3373.github.io/posts/2026/2026-11-24-bash-oneliners-differ-in-zsh/</link>
+      <pubDate>Tue, 24 Nov 2026 13:41:14 +0900</pubDate>
+      <guid>https://tro3373.github.io/posts/2026/2026-11-24-bash-oneliners-differ-in-zsh/</guid>
+      <description>&lt;p&gt;zsh は、bash と同じく、コマンドを 1 行ずつ読んで実行するシェル。書き方の多くは bash と同じだが、同じ 1 行でも結果が変わるものがある。
+この記事では、bash のつもりで書いた 1 行を zsh が読んだときの違いを、両方で走らせた出力を並べて示す。&lt;/p&gt;
+&lt;p&gt;以下は zsh 5.9.2 / GNU bash 5.3.20 / fzf 0.74.4 / Linux x86_64 で実測した。
+zsh は &lt;code&gt;-f&lt;/code&gt; (&lt;code&gt;.zshrc&lt;/code&gt; などの起動ファイルを読まない) で起動し、設定に左右されない既定の挙動を測った。&lt;/p&gt;
+&lt;h2 id=&#34;まずzsh-の基本的な使い方&#34;&gt;まず、zsh の基本的な使い方&lt;/h2&gt;
+&lt;h3 id=&#34;同じ-1-行を-bash-と-zsh-に渡す&#34;&gt;同じ 1 行を bash と zsh に渡す&lt;/h3&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-sh&#34; data-lang=&#34;sh&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;bash -c &lt;span class=&#34;s1&#34;&gt;&amp;#39;echo hello&amp;#39;&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;zsh -fc &lt;span class=&#34;s1&#34;&gt;&amp;#39;echo hello&amp;#39;&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-text&#34; data-lang=&#34;text&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;hello
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;hello&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;p&gt;&lt;code&gt;-c &#39;&amp;lt;1 行&amp;gt;&#39;&lt;/code&gt; は、その文字列をコマンドとして実行して終わる指定。&lt;code&gt;zsh -fc&lt;/code&gt; は &lt;code&gt;-f&lt;/code&gt; と &lt;code&gt;-c&lt;/code&gt; をまとめた書き方で、&lt;code&gt;-f&lt;/code&gt; は &lt;code&gt;.zshrc&lt;/code&gt; などの起動ファイルを読まない。&lt;code&gt;.zshrc&lt;/code&gt; で挙動を変えていても、結果が変わらないようにするために付ける。
+1 行の全体は &lt;code&gt;&#39;...&#39;&lt;/code&gt; で囲む。&lt;code&gt;&amp;quot;...&amp;quot;&lt;/code&gt; で囲むと、&lt;code&gt;$v&lt;/code&gt; などを、渡す前に今のシェルが展開してしまう。
+違いを確かめるときは、同じ 1 行を &lt;code&gt;bash -c &#39;...&#39;&lt;/code&gt; と &lt;code&gt;zsh -fc &#39;...&#39;&lt;/code&gt; に渡して見比べる。この記事の例はこの形で書く。&lt;/p&gt;</description>
+    </item>
+    <item>
+      <title>ShellCheck は既定で source の先を読まない</title>
+      <link>https://tro3373.github.io/posts/2026/2026-11-13-shellcheck-scope-and-blind-spots/</link>
+      <pubDate>Fri, 13 Nov 2026 13:43:18 +0900</pubDate>
+      <guid>https://tro3373.github.io/posts/2026/2026-11-13-shellcheck-scope-and-blind-spots/</guid>
+      <description>&lt;p&gt;ShellCheck は、シェルスクリプトを実行せずに読み、誤りの疑いがある箇所を指摘する静的解析ツール (lint)。
+渡し方や設定によって、正しいコードを指摘したり、誤りを見逃したりする。この記事では、そうした落とし穴を、動く最小のスクリプトとその出力で示す。&lt;/p&gt;
+&lt;p&gt;以下は ShellCheck 0.11.0、bash 5.3.20、zsh 5.9.2、shfmt v3.14.1、actionlint v1.7.12 で確かめた。ShellCheck の出力の末尾に付く &lt;code&gt;For more information:&lt;/code&gt; と wiki への link の行は省く。&lt;/p&gt;
+&lt;h2 id=&#34;まずshellcheck-の基本的な使い方&#34;&gt;まず、ShellCheck の基本的な使い方&lt;/h2&gt;
+&lt;h3 id=&#34;スクリプトを検査する&#34;&gt;スクリプトを検査する&lt;/h3&gt;
+&lt;p&gt;引数で受け取った名前を表示するスクリプトを検査する。&lt;/p&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    &lt;span class=&#34;codeblock--name&#34;&gt;greet.sh&lt;/span&gt;
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-bash&#34; data-lang=&#34;bash&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;cp&#34;&gt;#!/usr/bin/env bash
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;nv&#34;&gt;name&lt;/span&gt;&lt;span class=&#34;o&#34;&gt;=&lt;/span&gt;&lt;span class=&#34;nv&#34;&gt;$1&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;nb&#34;&gt;echo&lt;/span&gt; hello &lt;span class=&#34;nv&#34;&gt;$name&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-console&#34; data-lang=&#34;console&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; bash greet.sh &lt;span class=&#34;s1&#34;&gt;&amp;#39;a   b&amp;#39;&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;hello a b
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; shellcheck greet.sh
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;err&#34;&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;In greet.sh line 3:
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;echo hello $name
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;           ^---^ SC2086 (info): Double quote to prevent globbing and word splitting.
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;err&#34;&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;Did you mean:
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;echo hello &amp;#34;$name&amp;#34;
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;err&#34;&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; &lt;span class=&#34;nb&#34;&gt;echo&lt;/span&gt; &lt;span class=&#34;nv&#34;&gt;$?&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;1
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;p&gt;&lt;code&gt;a   b&lt;/code&gt; の空白が 1 つに縮むのは、&lt;code&gt;$name&lt;/code&gt; を &lt;code&gt;&amp;quot;...&amp;quot;&lt;/code&gt; で囲んでいない (クォートしていない) から。ShellCheck は、その場所を実行せずに見つける。出力は次のように読む。&lt;/p&gt;</description>
+    </item>
+    <item>
+      <title>EXIT trap の発火時、関数の local 変数はもう無い</title>
+      <link>https://tro3373.github.io/posts/2026/2026-11-05-bash-trap-cleanup-pitfalls/</link>
+      <pubDate>Thu, 05 Nov 2026 13:36:50 +0900</pubDate>
+      <guid>https://tro3373.github.io/posts/2026/2026-11-05-bash-trap-cleanup-pitfalls/</guid>
+      <description>&lt;p&gt;bash の &lt;code&gt;trap&lt;/code&gt; は、スクリプトが終わるときやシグナルを受けたときに実行するコマンドを、前もって登録しておく組み込みコマンド。一時ファイルの削除や、起動したサーバの停止のような後始末に使う。
+登録したコマンドが動くのは、書いた行ではなく後の時点になる。この記事では、その間に変数や登録内容が変わって後始末が失敗する例と、その対策を、最小のコードとその出力で示す。&lt;/p&gt;
+&lt;p&gt;以下は GNU bash 5.3.20 / Linux x86_64 で実測した。&lt;/p&gt;
+&lt;h2 id=&#34;まずbash-の-trap-の基本的な使い方&#34;&gt;まず、bash の trap の基本的な使い方&lt;/h2&gt;
+&lt;h3 id=&#34;終了時に後始末をする&#34;&gt;終了時に後始末をする&lt;/h3&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-bash&#34; data-lang=&#34;bash&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;c1&#34;&gt;# first.sh&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;nv&#34;&gt;tmp&lt;/span&gt;&lt;span class=&#34;o&#34;&gt;=&lt;/span&gt;&lt;span class=&#34;k&#34;&gt;$(&lt;/span&gt;mktemp&lt;span class=&#34;k&#34;&gt;)&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;nb&#34;&gt;trap&lt;/span&gt; &lt;span class=&#34;s1&#34;&gt;&amp;#39;rm -f &amp;#34;$tmp&amp;#34;; echo &amp;#34;消した&amp;#34;&amp;#39;&lt;/span&gt; EXIT
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;nb&#34;&gt;echo&lt;/span&gt; &lt;span class=&#34;s2&#34;&gt;&amp;#34;作業中&amp;#34;&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;nb&#34;&gt;exit&lt;/span&gt; &lt;span class=&#34;m&#34;&gt;3&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-console&#34; data-lang=&#34;console&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; bash first.sh&lt;span class=&#34;p&#34;&gt;;&lt;/span&gt; &lt;span class=&#34;nb&#34;&gt;echo&lt;/span&gt; &lt;span class=&#34;s2&#34;&gt;&amp;#34;rc=&lt;/span&gt;&lt;span class=&#34;nv&#34;&gt;$?&lt;/span&gt;&lt;span class=&#34;s2&#34;&gt;&amp;#34;&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;作業中
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;消した
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;rc=3
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;p&gt;&lt;code&gt;mktemp&lt;/code&gt; は空の一時ファイルを作り、その名前を出す。&lt;code&gt;$(cmd)&lt;/code&gt; (コマンド置換) は cmd の出力をその場に埋めるので、&lt;code&gt;tmp&lt;/code&gt; に名前が入る。
+&lt;code&gt;trap &#39;&amp;lt;コマンド&amp;gt;&#39; EXIT&lt;/code&gt; は、スクリプトが終わるときに &lt;code&gt;&amp;lt;コマンド&amp;gt;&lt;/code&gt; を実行するよう登録する。これを「EXIT に trap を張る」、登録したものを EXIT trap、実行されることを「発火する」と呼ぶ。
+途中で &lt;code&gt;exit&lt;/code&gt; しても後始末が動くので、&lt;code&gt;rm&lt;/code&gt; をスクリプトの末尾に書くより漏れにくい。&lt;/p&gt;
+&lt;p&gt;&lt;code&gt;rc=&lt;/code&gt; の後ろは終了コード。コマンドが終わるときに返す数値で、0 が成功、0 以外が失敗を表し、&lt;code&gt;$?&lt;/code&gt; で読む。EXIT trap が動いても、&lt;code&gt;exit 3&lt;/code&gt; の 3 はそのまま残っている。&lt;/p&gt;</description>
+    </item>
+    <item>
+      <title>bash のパイプは末尾のコマンドの終了コードを返す</title>
+      <link>https://tro3373.github.io/posts/2026/2026-10-27-bash-pipeline-exit-status-sigpipe/</link>
+      <pubDate>Tue, 27 Oct 2026 13:39:45 +0900</pubDate>
+      <guid>https://tro3373.github.io/posts/2026/2026-10-27-bash-pipeline-exit-status-sigpipe/</guid>
+      <description>&lt;p&gt;bash のパイプ &lt;code&gt;a | b&lt;/code&gt; は、コマンド a の出力を、コマンド b の入力へ直接つなぐ書き方。
+つないだコマンドのどれかが失敗しても、パイプ全体は成功に見えることがある。逆に、欲しい結果が取れたのに失敗になることもある。この記事では、その条件と対策を、最小のコードとその出力で示す。&lt;/p&gt;
+&lt;p&gt;落とし穴の節と「パイプの終了コードはどのコマンドのものか」の節は、GNU bash 5.3.15 / GNU coreutils 9.11 / GNU grep 3.12 / Linux x86_64 で実測した。&lt;code&gt;mapfile &amp;lt; &amp;lt;(cmd)&lt;/code&gt; の節の 2 つ目のコードと、それ以外の基本的な使い方の例は、GNU bash 5.3.20 / GNU coreutils 9.12 で実測した。回数を書いたものはタイミングで決まるので、環境によって数字が変わる。&lt;/p&gt;
+&lt;h2 id=&#34;まずbash-のパイプの基本的な使い方&#34;&gt;まず、bash のパイプの基本的な使い方&lt;/h2&gt;
+&lt;h3 id=&#34;パイプでつなぐ&#34;&gt;パイプでつなぐ&lt;/h3&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-console&#34; data-lang=&#34;console&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; &lt;span class=&#34;nb&#34;&gt;printf&lt;/span&gt; &lt;span class=&#34;s1&#34;&gt;&amp;#39;b\na\n&amp;#39;&lt;/span&gt; &lt;span class=&#34;p&#34;&gt;|&lt;/span&gt; sort
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;a
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;b
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;p&gt;&lt;code&gt;printf&lt;/code&gt; が出した 2 行を、&lt;code&gt;sort&lt;/code&gt; が受け取って並べ替えた。この記事では、左の &lt;code&gt;printf&lt;/code&gt; を書き手 (上流)、右の &lt;code&gt;sort&lt;/code&gt; を読み手と呼ぶ。
+両方のコマンドは同時に動く。書き手の出力は、OS が持つ一時的な置き場 (パイプのバッファ) に入り、読み手がそこから読む。&lt;/p&gt;
+&lt;p&gt;コマンドには、入力を読む標準入力 (stdin) と、結果を出す標準出力 (stdout)、エラーを出す標準エラー出力 (stderr) がある。パイプがつなぐのは stdout だけで、stderr は画面に出る。&lt;/p&gt;</description>
+    </item>
+    <item>
+      <title>fzf の --select-1 は 1 件なら一覧を出さない</title>
+      <link>https://tro3373.github.io/posts/2026/2026-10-16-fzf-in-shell-scripts-pitfalls/</link>
+      <pubDate>Fri, 16 Oct 2026 13:48:23 +0900</pubDate>
+      <guid>https://tro3373.github.io/posts/2026/2026-10-16-fzf-in-shell-scripts-pitfalls/</guid>
+      <description>&lt;p&gt;fzf は、行の一覧を画面に出し、文字を打って絞り込み、選んだ行を出力するコマンド。ファイル・ブランチ・接続先などを選ぶ画面を、シェルスクリプトに 1 行で足せる。
+スクリプトに組み込むと、一覧を出さずに確定する、別の候補が確定する、選んだのに失敗として扱われる、といった手で使うときには気づきにくい挙動に当たる。この記事では、それを実際の出力と終了コードで示す。&lt;/p&gt;
+&lt;p&gt;基本的な使い方の例は fzf 0.75.0 / bash 5.3.20、落とし穴の例は fzf 0.74.3 / bash 5.3.15 で、どちらも linux/amd64 で実測した。対話の操作は &lt;code&gt;script&lt;/code&gt; コマンドが作る疑似端末 (pty) の中で fzf を動かし、キーを送って再現した。&lt;/p&gt;
+&lt;h2 id=&#34;まずfzf-の基本的な使い方&#34;&gt;まず、fzf の基本的な使い方&lt;/h2&gt;
+&lt;h3 id=&#34;一覧から-1-行を選ぶ&#34;&gt;一覧から 1 行を選ぶ&lt;/h3&gt;
+&lt;p&gt;候補を 1 行に 1 件ずつ、パイプで渡す。&lt;/p&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-bash&#34; data-lang=&#34;bash&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;nb&#34;&gt;printf&lt;/span&gt; &lt;span class=&#34;s1&#34;&gt;&amp;#39;apple\nbanana\ncherry\n&amp;#39;&lt;/span&gt; &lt;span class=&#34;p&#34;&gt;|&lt;/span&gt; fzf&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;p&gt;画面に一覧が出る。左が起動した直後、右が &lt;code&gt;an&lt;/code&gt; と打った後 (高さ 6 行で描き、カーソルの記号を &lt;code&gt;&amp;gt;&lt;/code&gt; にした。横に並べ、区切り線を縮めた)。&lt;/p&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-text&#34; data-lang=&#34;text&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;起動した直後              an と打った後
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;  cherry
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;  banana
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&amp;gt; apple                   &amp;gt; banana
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;  3/3 ─────────             1/3 ─────────
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&amp;gt;                         &amp;gt; an&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;p&gt;最下段の &lt;code&gt;&amp;gt;&lt;/code&gt; が入力欄で、打った文字を query と呼ぶ。その上の &lt;code&gt;3/3&lt;/code&gt; は「一致した件数/全体の件数」、一覧の &lt;code&gt;&amp;gt;&lt;/code&gt; は今のカーソルの位置。
+候補は下から上へ並ぶ。矢印キーでカーソルを動かし、Enter で確定、ESC で中断する。&lt;/p&gt;</description>
+    </item>
+    <item>
+      <title>bash の set -e は失敗を報告せずに止まる</title>
+      <link>https://tro3373.github.io/posts/2026/2026-09-28-bash-set-e-errexit-pitfalls/</link>
+      <pubDate>Mon, 28 Sep 2026 09:56:02 +0900</pubDate>
+      <guid>https://tro3373.github.io/posts/2026/2026-09-28-bash-set-e-errexit-pitfalls/</guid>
+      <description>&lt;p&gt;bash は、コマンドを書いた順に実行するシェル。&lt;code&gt;set -e&lt;/code&gt; は、コマンドが失敗したところでスクリプトを止める bash の設定で、スクリプトの先頭によく書かれる。
+止まるときに理由は出ず、止まらずに先へ進む書き方も多い。この記事では、思わぬ行で止まる例と、失敗が素通りする例を、最小のコードとその出力で示す。&lt;/p&gt;
+&lt;p&gt;落とし穴の節のコードはすべて GNU bash 5.3.15 で、基本的な使い方の節のコードは GNU bash 5.3.20 で実測した。&lt;/p&gt;
+&lt;h2 id=&#34;まずbash-の-set--e-の基本的な使い方&#34;&gt;まず、bash の set -e の基本的な使い方&lt;/h2&gt;
+&lt;h3 id=&#34;終了コードと-set--e&#34;&gt;終了コードと &lt;code&gt;set -e&lt;/code&gt;&lt;/h3&gt;
+&lt;p&gt;bash は、コマンドが失敗しても次の行へ進む。&lt;/p&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-bash&#34; data-lang=&#34;bash&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;c1&#34;&gt;# copy.sh&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;cp missing.txt out.txt
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;nb&#34;&gt;echo&lt;/span&gt; &lt;span class=&#34;s2&#34;&gt;&amp;#34;コピー完了&amp;#34;&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-console&#34; data-lang=&#34;console&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; bash copy.sh&lt;span class=&#34;p&#34;&gt;;&lt;/span&gt; &lt;span class=&#34;nb&#34;&gt;echo&lt;/span&gt; &lt;span class=&#34;s2&#34;&gt;&amp;#34;rc=&lt;/span&gt;&lt;span class=&#34;nv&#34;&gt;$?&lt;/span&gt;&lt;span class=&#34;s2&#34;&gt;&amp;#34;&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;cp: cannot stat &amp;#39;missing.txt&amp;#39;: No such file or directory
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;コピー完了
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;rc=0
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;p&gt;コマンドは終わるときに 0-255 の数値を返す。これを終了コード (終了状態、exit status) と呼び、0 が成功、0 以外 (非 0) が失敗を表す。
+&lt;code&gt;$?&lt;/code&gt; は直前のコマンドの終了コードで、この記事の例では &lt;code&gt;rc=&lt;/code&gt; の後ろに出す。スクリプトの終了コードは、最後に実行したコマンドのものになる。上の例では、&lt;code&gt;cp&lt;/code&gt; が失敗しても、最後の &lt;code&gt;echo&lt;/code&gt; が成功したので 0 になった。&lt;/p&gt;</description>
+    </item>
+  </channel>
+</rss>

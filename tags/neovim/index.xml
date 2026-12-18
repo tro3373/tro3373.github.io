@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>neovim on tac lifelog</title>
+    <link>https://tro3373.github.io/tags/neovim/</link>
+    <description>Recent content in neovim on tac lifelog</description>
+    <image>
+      <title>tac lifelog</title>
+      <url>https://tro3373.github.io/favicon.png</url>
+      <link>https://tro3373.github.io/favicon.png</link>
+    </image>
+    <generator>Hugo</generator>
+    <language>ja</language>
+    <lastBuildDate>Thu, 17 Dec 2026 21:33:04 +0900</lastBuildDate>
+    <atom:link href="https://tro3373.github.io/tags/neovim/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>BufReadPost 遅延のプラグインは引数なしだと読まれない</title>
+      <link>https://tro3373.github.io/posts/2026/2026-11-12-lazy-nvim-lazy-load-pitfalls/</link>
+      <pubDate>Thu, 12 Nov 2026 13:46:34 +0900</pubDate>
+      <guid>https://tro3373.github.io/posts/2026/2026-11-12-lazy-nvim-lazy-load-pitfalls/</guid>
+      <description>&lt;p&gt;lazy.nvim は、テキストエディタ Neovim のプラグインマネージャ。プラグインを起動時にまとめて読まず、必要になったときに読むように設定できる。
+ただし、読むきっかけの選び方と Neovim の起動の仕方の組み合わせによっては、プラグインが読まれず、エラーも出ない。この記事では、そうした落とし穴を、最小のプラグインとその出力で示す。&lt;/p&gt;
+&lt;p&gt;落とし穴の節は Neovim 0.12.5 と lazy.nvim v11.17.5 (の 4 commit 後、306a055) で、基本的な使い方の節の &lt;code&gt;greet&lt;/code&gt; と &lt;code&gt;autocmd.lua&lt;/code&gt; の例は Neovim 0.12.6 と同じ lazy.nvim で確かめた。プラグインは、ローカルのディレクトリを spec の &lt;code&gt;dir&lt;/code&gt; で読ませた最小のものである。「実 UI」は、&lt;code&gt;script&lt;/code&gt; コマンドが作る疑似端末 (pty) の中で nvim を画面付きで起動し、起動 300ms 後の状態を記録した結果である。&lt;/p&gt;
+&lt;h2 id=&#34;まずlazynvim-の基本的な使い方&#34;&gt;まず、lazy.nvim の基本的な使い方&lt;/h2&gt;
+&lt;h3 id=&#34;プラグインを-spec-に書いて読ませる&#34;&gt;プラグインを spec に書いて読ませる&lt;/h3&gt;
+&lt;p&gt;プラグインは、決まった名前のディレクトリに Lua か Vim script のファイルを置いたもの。次の &lt;code&gt;greet&lt;/code&gt; は、&lt;code&gt;plugin/&lt;/code&gt; の下に 1 ファイルだけを持つ。&lt;/p&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-lua&#34; data-lang=&#34;lua&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;c1&#34;&gt;-- plugins/greet/plugin/greet.lua&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;n&#34;&gt;vim.g&lt;/span&gt;&lt;span class=&#34;p&#34;&gt;.&lt;/span&gt;&lt;span class=&#34;n&#34;&gt;greet_loaded&lt;/span&gt; &lt;span class=&#34;o&#34;&gt;=&lt;/span&gt; &lt;span class=&#34;kc&#34;&gt;true&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;n&#34;&gt;vim.api&lt;/span&gt;&lt;span class=&#34;p&#34;&gt;.&lt;/span&gt;&lt;span class=&#34;n&#34;&gt;nvim_create_user_command&lt;/span&gt;&lt;span class=&#34;p&#34;&gt;(&lt;/span&gt;&lt;span class=&#34;s2&#34;&gt;&amp;#34;Greet&amp;#34;&lt;/span&gt;&lt;span class=&#34;p&#34;&gt;,&lt;/span&gt; &lt;span class=&#34;kr&#34;&gt;function&lt;/span&gt;&lt;span class=&#34;p&#34;&gt;()&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;  &lt;span class=&#34;n&#34;&gt;print&lt;/span&gt;&lt;span class=&#34;p&#34;&gt;(&lt;/span&gt;&lt;span class=&#34;s2&#34;&gt;&amp;#34;hello from greet&amp;#34;&lt;/span&gt;&lt;span class=&#34;p&#34;&gt;)&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;kr&#34;&gt;end&lt;/span&gt;&lt;span class=&#34;p&#34;&gt;,&lt;/span&gt; &lt;span class=&#34;p&#34;&gt;{})&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;p&gt;&lt;code&gt;plugin/&lt;/code&gt; の下のファイルは、プラグインが読まれたときに 1 回走る。ここでは、読まれた印の変数 &lt;code&gt;vim.g.greet_loaded&lt;/code&gt; を立て、&lt;code&gt;:Greet&lt;/code&gt; というコマンドを作る。&lt;/p&gt;</description>
+    </item>
+  </channel>
+</rss>
