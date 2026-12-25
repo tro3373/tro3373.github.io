@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>sed on tac lifelog</title>
+    <link>https://tro3373.github.io/tags/sed/</link>
+    <description>Recent content in sed on tac lifelog</description>
+    <image>
+      <title>tac lifelog</title>
+      <url>https://tro3373.github.io/favicon.png</url>
+      <link>https://tro3373.github.io/favicon.png</link>
+    </image>
+    <generator>Hugo</generator>
+    <language>ja</language>
+    <lastBuildDate>Tue, 22 Dec 2026 13:31:18 +0900</lastBuildDate>
+    <atom:link href="https://tro3373.github.io/tags/sed/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>sed -i は symlink を通常ファイルに置き換える</title>
+      <link>https://tro3373.github.io/posts/2026/2026-12-22-gnu-sed-rewrite-pitfalls/</link>
+      <pubDate>Tue, 22 Dec 2026 13:31:18 +0900</pubDate>
+      <guid>https://tro3373.github.io/posts/2026/2026-12-22-gnu-sed-rewrite-pitfalls/</guid>
+      <description>&lt;p&gt;sed は、テキストを 1 行ずつ読み、パターンに一致した部分を書き換えて出すコマンド。設定ファイルの値をスクリプトから書き換えるときによく使う。
+この記事では、sed の基本的な使い方と、ファイルや値を書き換えるときの落とし穴を、動く最小の例とその出力で示す。&lt;/p&gt;
+&lt;p&gt;以下は GNU sed 4.10 / GNU Awk 5.4.1 / bash 5.3.20 / Linux x86_64 で実測した。macOS に入っている sed は GNU sed と別の実装で、この記事では確かめていない。&lt;/p&gt;
+&lt;h2 id=&#34;まずsed-の基本的な使い方&#34;&gt;まず、sed の基本的な使い方&lt;/h2&gt;
+&lt;h3 id=&#34;一致した部分を書き換える&#34;&gt;一致した部分を書き換える&lt;/h3&gt;
+&lt;p&gt;次の &lt;code&gt;conf.yaml&lt;/code&gt; の、ポート番号を書き換える。&lt;/p&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-console&#34; data-lang=&#34;console&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; cat conf.yaml
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;name: demo
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;port: 8080
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;dir: /old
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; sed &lt;span class=&#34;s1&#34;&gt;&amp;#39;s/8080/9090/&amp;#39;&lt;/span&gt; conf.yaml
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;name: demo
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;port: 9090
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;dir: /old
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; grep port conf.yaml
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;port: 8080
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;p&gt;&lt;code&gt;s/8080/9090/&lt;/code&gt; が sed に渡す命令で、この記事では式と呼ぶ。&lt;code&gt;s&lt;/code&gt; は置換のコマンドで、&lt;code&gt;s/&amp;lt;パターン&amp;gt;/&amp;lt;置換後の文字列&amp;gt;/&lt;/code&gt; の形で書く。
+結果は標準出力に出るだけで、&lt;code&gt;conf.yaml&lt;/code&gt; は変わらない。ファイルに書き戻すには &lt;code&gt;-i&lt;/code&gt; を付ける。&lt;/p&gt;</description>
+    </item>
+  </channel>
+</rss>

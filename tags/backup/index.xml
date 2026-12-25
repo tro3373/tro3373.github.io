@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>backup on tac lifelog</title>
+    <link>https://tro3373.github.io/tags/backup/</link>
+    <description>Recent content in backup on tac lifelog</description>
+    <image>
+      <title>tac lifelog</title>
+      <url>https://tro3373.github.io/favicon.png</url>
+      <link>https://tro3373.github.io/favicon.png</link>
+    </image>
+    <generator>Hugo</generator>
+    <language>ja</language>
+    <lastBuildDate>Fri, 25 Dec 2026 13:34:43 +0900</lastBuildDate>
+    <atom:link href="https://tro3373.github.io/tags/backup/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>rsync --ignore-existing は中身を比べない</title>
+      <link>https://tro3373.github.io/posts/2026/2026-12-25-rsync-ignore-existing-pitfalls/</link>
+      <pubDate>Fri, 25 Dec 2026 13:34:43 +0900</pubDate>
+      <guid>https://tro3373.github.io/posts/2026/2026-12-25-rsync-ignore-existing-pitfalls/</guid>
+      <description>&lt;p&gt;&lt;code&gt;rsync&lt;/code&gt; は、ディレクトリを丸ごとコピーし、2 回目からは変わったファイルだけを送るコマンド。写真の取り込みやバックアップによく使う。
+この記事では、&lt;code&gt;rsync&lt;/code&gt; の基本的な使い方と、終了コード 0 を信じるとファイルを失う落とし穴を、動く最小の例とその出力で示す。&lt;/p&gt;
+&lt;p&gt;以下は rsync 3.5.2 / bash 5.3.20 / Linux x86_64 で、同じ機械の中のコピーで実測した。ネットワーク越しの転送と、macOS に入っている rsync では確かめていない。&lt;/p&gt;
+&lt;h2 id=&#34;まずrsync-の基本的な使い方&#34;&gt;まず、rsync の基本的な使い方&lt;/h2&gt;
+&lt;h3 id=&#34;変わったファイルだけを送る&#34;&gt;変わったファイルだけを送る&lt;/h3&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-console&#34; data-lang=&#34;console&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; mkdir src&lt;span class=&#34;p&#34;&gt;;&lt;/span&gt; &lt;span class=&#34;nb&#34;&gt;echo&lt;/span&gt; one &amp;gt; src/a.txt&lt;span class=&#34;p&#34;&gt;;&lt;/span&gt; &lt;span class=&#34;nb&#34;&gt;echo&lt;/span&gt; two &amp;gt; src/b.txt
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; rsync -av src/ dst/
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;sending incremental file list
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;created directory dst
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;./
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;a.txt
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;b.txt
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;err&#34;&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;sent 198 bytes  received 83 bytes  562.00 bytes/sec
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;total size is 8  speedup is 0.03
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;p&gt;&lt;code&gt;rsync &amp;lt;オプション&amp;gt; &amp;lt;送り元&amp;gt; &amp;lt;宛先&amp;gt;&lt;/code&gt; の順に書く。&lt;/p&gt;</description>
+    </item>
+  </channel>
+</rss>

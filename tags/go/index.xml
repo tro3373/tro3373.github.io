@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>go on tac lifelog</title>
+    <link>https://tro3373.github.io/tags/go/</link>
+    <description>Recent content in go on tac lifelog</description>
+    <image>
+      <title>tac lifelog</title>
+      <url>https://tro3373.github.io/favicon.png</url>
+      <link>https://tro3373.github.io/favicon.png</link>
+    </image>
+    <generator>Hugo</generator>
+    <language>ja</language>
+    <lastBuildDate>Thu, 17 Dec 2026 21:35:14 +0900</lastBuildDate>
+    <atom:link href="https://tro3373.github.io/tags/go/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>/ の無い gitignore のパターンは全階層に当たる</title>
+      <link>https://tro3373.github.io/posts/2026/2026-12-10-gitignore-where-rules-apply/</link>
+      <pubDate>Thu, 10 Dec 2026 13:36:05 +0900</pubDate>
+      <guid>https://tro3373.github.io/posts/2026/2026-12-10-gitignore-where-rules-apply/</guid>
+      <description>&lt;p&gt;&lt;code&gt;.gitignore&lt;/code&gt; は、git に無視させるファイルの名前を書いておくファイル。ビルドの成果物やログのように、commit しないファイルを &lt;code&gt;git status&lt;/code&gt; や &lt;code&gt;git add&lt;/code&gt; の対象から外す。
+この記事では、&lt;code&gt;.gitignore&lt;/code&gt; の基本的な書き方と、書いたつもりのパターンが当たりすぎたり効かなかったりする落とし穴を、動く最小の例とその出力で示す。&lt;/p&gt;
+&lt;p&gt;以下はすべて git 2.56.1 と go 1.27.3 で実測した。&lt;code&gt;GIT_CONFIG_GLOBAL=/dev/null&lt;/code&gt; で &lt;code&gt;~/.gitconfig&lt;/code&gt; を読ませず、&lt;code&gt;XDG_CONFIG_HOME&lt;/code&gt; (設定ファイルの置き場を指す環境変数) を空のディレクトリに向けて、そこに置かれる利用者全体の ignore のファイルも読ませずに実行している (全体の ignore の節だけは、わざと読ませる)。&lt;/p&gt;
+&lt;h2 id=&#34;まずgitignore-の基本的な使い方&#34;&gt;まず、.gitignore の基本的な使い方&lt;/h2&gt;
+&lt;h3 id=&#34;無視するファイルをパターンで書く&#34;&gt;無視するファイルをパターンで書く&lt;/h3&gt;
+&lt;p&gt;ソースの &lt;code&gt;main.c&lt;/code&gt; と、ビルドの成果物 &lt;code&gt;build/app&lt;/code&gt;、ログの &lt;code&gt;debug.log&lt;/code&gt; がある repo で試す。&lt;/p&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-sh&#34; data-lang=&#34;sh&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;git init -q -b main demo &lt;span class=&#34;o&#34;&gt;&amp;amp;&amp;amp;&lt;/span&gt; &lt;span class=&#34;nb&#34;&gt;cd&lt;/span&gt; demo    &lt;span class=&#34;c1&#34;&gt;# -b は最初のブランチの名前&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;mkdir build &lt;span class=&#34;o&#34;&gt;&amp;amp;&amp;amp;&lt;/span&gt; &lt;span class=&#34;nb&#34;&gt;echo&lt;/span&gt; x &amp;gt; build/app &lt;span class=&#34;o&#34;&gt;&amp;amp;&amp;amp;&lt;/span&gt; &lt;span class=&#34;nb&#34;&gt;echo&lt;/span&gt; x &amp;gt; debug.log &lt;span class=&#34;o&#34;&gt;&amp;amp;&amp;amp;&lt;/span&gt; &lt;span class=&#34;nb&#34;&gt;echo&lt;/span&gt; x &amp;gt; main.c&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-console&#34; data-lang=&#34;console&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; git status --porcelain
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;?? build/
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;?? debug.log
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;?? main.c
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; &lt;span class=&#34;nb&#34;&gt;printf&lt;/span&gt; &lt;span class=&#34;s2&#34;&gt;&amp;#34;%s\n&amp;#34;&lt;/span&gt; &lt;span class=&#34;s2&#34;&gt;&amp;#34;*.log&amp;#34;&lt;/span&gt; &lt;span class=&#34;s2&#34;&gt;&amp;#34;build/&amp;#34;&lt;/span&gt; &amp;gt; .gitignore
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; git status --porcelain
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;?? .gitignore
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;?? main.c
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; git add -A &lt;span class=&#34;o&#34;&gt;&amp;amp;&amp;amp;&lt;/span&gt; git ls-files
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;.gitignore
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;main.c
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;p&gt;&lt;code&gt;.gitignore&lt;/code&gt; の 1 行が 1 つのパターンになる。&lt;code&gt;*.log&lt;/code&gt; と &lt;code&gt;build/&lt;/code&gt; を書くと、&lt;code&gt;debug.log&lt;/code&gt; と &lt;code&gt;build/&lt;/code&gt; が &lt;code&gt;git status&lt;/code&gt; から消え、すべてを add する &lt;code&gt;git add -A&lt;/code&gt; でも入らない。&lt;code&gt;git ls-files&lt;/code&gt; は、git が追跡しているファイルの一覧を出す。
+パターンに当たって無視されることを、ignore される、と書く。&lt;code&gt;git add&lt;/code&gt; したかコミットに入っているファイルを追跡中、どちらでもないファイルを untracked と呼ぶ。ignore が効くのは untracked のファイルだけで、追跡中のファイルはパターンに当たっても変更が &lt;code&gt;git status&lt;/code&gt; に出る。&lt;/p&gt;</description>
+    </item>
+  </channel>
+</rss>

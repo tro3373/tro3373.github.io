@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>sops on tac lifelog</title>
+    <link>https://tro3373.github.io/tags/sops/</link>
+    <description>Recent content in sops on tac lifelog</description>
+    <image>
+      <title>tac lifelog</title>
+      <url>https://tro3373.github.io/favicon.png</url>
+      <link>https://tro3373.github.io/favicon.png</link>
+    </image>
+    <generator>Hugo</generator>
+    <language>ja</language>
+    <lastBuildDate>Fri, 18 Dec 2026 09:01:56 +0900</lastBuildDate>
+    <atom:link href="https://tro3373.github.io/tags/sops/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>.sops.yaml は既存ファイルの受け取り手を変えない</title>
+      <link>https://tro3373.github.io/posts/2026/2026-10-06-sops-age-where-secrets-remain/</link>
+      <pubDate>Tue, 06 Oct 2026 13:38:45 +0900</pubDate>
+      <guid>https://tro3373.github.io/posts/2026/2026-10-06-sops-age-where-secrets-remain/</guid>
+      <description>&lt;p&gt;sops は、設定ファイルの中のパスワードやトークンを暗号化し、ファイルごと git に入れられるようにするコマンド。暗号化と復号に使う鍵は、age などの別の道具で作る。
+この記事では、暗号化したファイルを誰が開けるかがいつ決まるのかと、復号した値がどこに残るのかを示す。&lt;/p&gt;
+&lt;p&gt;以下は sops 3.13.3 / age v1.3.2 / direnv 2.37.1 で確かめた。
+ソースの参照先は &lt;code&gt;github.com/getsops/sops/v3@v3.13.3&lt;/code&gt;。&lt;/p&gt;
+&lt;h2 id=&#34;まずsops-と-age-の基本的な使い方&#34;&gt;まず、sops と age の基本的な使い方&lt;/h2&gt;
+&lt;h3 id=&#34;鍵を作って暗号化する&#34;&gt;鍵を作って暗号化する&lt;/h3&gt;
+&lt;p&gt;age は、ファイルを暗号化する小さなコマンド。&lt;code&gt;age-keygen&lt;/code&gt; で、公開鍵と秘密鍵の組を作る。公開鍵で暗号化したものは、対になる秘密鍵でだけ復号できる。&lt;/p&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-console&#34; data-lang=&#34;console&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; age-keygen -o key.txt
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;Public key: age1...
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; age-keygen -y key.txt
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;age1...
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;p&gt;&lt;code&gt;key.txt&lt;/code&gt; に秘密鍵が入る。&lt;code&gt;-y&lt;/code&gt; は、秘密鍵のファイルから公開鍵 (&lt;code&gt;age1&lt;/code&gt; で始まる文字列) を出すオプション。
+次に、&lt;code&gt;名前=値&lt;/code&gt; を 1 行ずつ書く形式 (dotenv) のファイルを、sops で暗号化する。&lt;/p&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-console&#34; data-lang=&#34;console&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; &lt;span class=&#34;nb&#34;&gt;printf&lt;/span&gt; &lt;span class=&#34;s1&#34;&gt;&amp;#39;PASSWORD=hunter2\n&amp;#39;&lt;/span&gt; &amp;gt; app.enc.env
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; sops encrypt -a &lt;span class=&#34;s2&#34;&gt;&amp;#34;&lt;/span&gt;&lt;span class=&#34;k&#34;&gt;$(&lt;/span&gt;age-keygen -y key.txt&lt;span class=&#34;k&#34;&gt;)&lt;/span&gt;&lt;span class=&#34;s2&#34;&gt;&amp;#34;&lt;/span&gt; -i app.enc.env
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; cat app.enc.env
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;PASSWORD=ENC[AES256_GCM,data:...,iv:...,tag:...,type:str]
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;sops_age__list_0__map_enc=-----BEGIN AGE ENCRYPTED FILE-----...
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;sops_age__list_0__map_recipient=age1...
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;...
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;code&gt;-a&lt;/code&gt;: 暗号化に使う age の公開鍵。この鍵の持ち主が、ファイルを開ける人になる。開ける人を受け取り手 (recipient) と呼ぶ&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;-i&lt;/code&gt;: 結果を画面に出さずに、元のファイルを書き換える&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;値だけが &lt;code&gt;ENC[...]&lt;/code&gt; に変わり、キー名の &lt;code&gt;PASSWORD&lt;/code&gt; は読めるまま残る。&lt;code&gt;sops_&lt;/code&gt; で始まる行は、sops が復号に使う情報 (メタデータ)。YAML や JSON では、&lt;code&gt;sops&lt;/code&gt; というキーの下にまとまる。&lt;/p&gt;</description>
+    </item>
+  </channel>
+</rss>

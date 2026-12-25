@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>cors on tac lifelog</title>
+    <link>https://tro3373.github.io/tags/cors/</link>
+    <description>Recent content in cors on tac lifelog</description>
+    <image>
+      <title>tac lifelog</title>
+      <url>https://tro3373.github.io/favicon.png</url>
+      <link>https://tro3373.github.io/favicon.png</link>
+    </image>
+    <generator>Hugo</generator>
+    <language>ja</language>
+    <lastBuildDate>Sat, 19 Dec 2026 13:36:51 +0900</lastBuildDate>
+    <atom:link href="https://tro3373.github.io/tags/cors/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>WAF が返したエラーはブラウザで CORS エラーになる</title>
+      <link>https://tro3373.github.io/posts/2026/2026-12-19-cors-error-hides-real-status/</link>
+      <pubDate>Sat, 19 Dec 2026 13:36:51 +0900</pubDate>
+      <guid>https://tro3373.github.io/posts/2026/2026-12-19-cors-error-hides-real-status/</guid>
+      <description>&lt;p&gt;CORS (Cross-Origin Resource Sharing) は、ページの JavaScript が別のサーバへ送ったリクエストについて、そのレスポンスをページに渡してよいかをブラウザが決める仕組み。渡さないと決めたレスポンスは、status も本文もページから見えず、「CORS エラー」としてだけ報告される。
+この記事では、CORS の設定と関係の無い失敗が CORS エラーに見える場面と、e2e テストで CORS の検査が抜ける場面を、動く最小の例とその出力で示す。&lt;/p&gt;
+&lt;p&gt;以下は Node.js 24.22.2 / Playwright 1.63.0 (Chromium 153.0.8010.12) / curl 8.24.0 / Linux x86_64 で実測した。&lt;/p&gt;
+&lt;h2 id=&#34;まずcors-の基本的な使い方&#34;&gt;まず、CORS の基本的な使い方&lt;/h2&gt;
+&lt;h3 id=&#34;origin-とブラウザがレスポンスをページに渡す条件&#34;&gt;origin と、ブラウザがレスポンスをページに渡す条件&lt;/h3&gt;
+&lt;p&gt;origin は、URL の scheme (&lt;code&gt;http&lt;/code&gt; など)・host・port の組。&lt;code&gt;http://localhost:8000&lt;/code&gt; と &lt;code&gt;http://localhost:8081&lt;/code&gt; は port が違うので、別の origin になる。
+&lt;code&gt;http://localhost:8000&lt;/code&gt; と &lt;code&gt;http://127.0.0.1:8000&lt;/code&gt; も、同じマシンを指していても host の字面が違うので、別の origin になる。&lt;/p&gt;
+&lt;p&gt;ページの JavaScript が &lt;code&gt;fetch&lt;/code&gt; (ブラウザに組み込みの、HTTP のリクエストを送る API) で別の origin へリクエストを送ると、ブラウザはリクエストに &lt;code&gt;Origin&lt;/code&gt; header を付ける。値は、そのページの origin。
+レスポンスに &lt;code&gt;Access-Control-Allow-Origin&lt;/code&gt; header があり、その値がページの origin と一致すれば、ブラウザはレスポンスをページに渡す。一致しないか header が無ければ、レスポンスを渡さずに &lt;code&gt;fetch&lt;/code&gt; を失敗させる。
+リクエストはサーバに届いていて、サーバは処理してレスポンスを返している。レスポンスを止めるのはブラウザで、サーバではない。&lt;/p&gt;</description>
+    </item>
+  </channel>
+</rss>

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>fzf on tac lifelog</title>
+    <link>https://tro3373.github.io/tags/fzf/</link>
+    <description>Recent content in fzf on tac lifelog</description>
+    <image>
+      <title>tac lifelog</title>
+      <url>https://tro3373.github.io/favicon.png</url>
+      <link>https://tro3373.github.io/favicon.png</link>
+    </image>
+    <generator>Hugo</generator>
+    <language>ja</language>
+    <lastBuildDate>Thu, 17 Dec 2026 21:37:52 +0900</lastBuildDate>
+    <atom:link href="https://tro3373.github.io/tags/fzf/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>fzf の --select-1 は 1 件なら一覧を出さない</title>
+      <link>https://tro3373.github.io/posts/2026/2026-10-16-fzf-in-shell-scripts-pitfalls/</link>
+      <pubDate>Fri, 16 Oct 2026 13:48:23 +0900</pubDate>
+      <guid>https://tro3373.github.io/posts/2026/2026-10-16-fzf-in-shell-scripts-pitfalls/</guid>
+      <description>&lt;p&gt;fzf は、行の一覧を画面に出し、文字を打って絞り込み、選んだ行を出力するコマンド。ファイル・ブランチ・接続先などを選ぶ画面を、シェルスクリプトに 1 行で足せる。
+スクリプトに組み込むと、一覧を出さずに確定する、別の候補が確定する、選んだのに失敗として扱われる、といった手で使うときには気づきにくい挙動に当たる。この記事では、それを実際の出力と終了コードで示す。&lt;/p&gt;
+&lt;p&gt;基本的な使い方の例は fzf 0.75.0 / bash 5.3.20、落とし穴の例は fzf 0.74.3 / bash 5.3.15 で、どちらも linux/amd64 で実測した。対話の操作は &lt;code&gt;script&lt;/code&gt; コマンドが作る疑似端末 (pty) の中で fzf を動かし、キーを送って再現した。&lt;/p&gt;
+&lt;h2 id=&#34;まずfzf-の基本的な使い方&#34;&gt;まず、fzf の基本的な使い方&lt;/h2&gt;
+&lt;h3 id=&#34;一覧から-1-行を選ぶ&#34;&gt;一覧から 1 行を選ぶ&lt;/h3&gt;
+&lt;p&gt;候補を 1 行に 1 件ずつ、パイプで渡す。&lt;/p&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-bash&#34; data-lang=&#34;bash&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;nb&#34;&gt;printf&lt;/span&gt; &lt;span class=&#34;s1&#34;&gt;&amp;#39;apple\nbanana\ncherry\n&amp;#39;&lt;/span&gt; &lt;span class=&#34;p&#34;&gt;|&lt;/span&gt; fzf&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;p&gt;画面に一覧が出る。左が起動した直後、右が &lt;code&gt;an&lt;/code&gt; と打った後 (高さ 6 行で描き、カーソルの記号を &lt;code&gt;&amp;gt;&lt;/code&gt; にした。横に並べ、区切り線を縮めた)。&lt;/p&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-text&#34; data-lang=&#34;text&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;起動した直後              an と打った後
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;  cherry
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;  banana
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&amp;gt; apple                   &amp;gt; banana
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;  3/3 ─────────             1/3 ─────────
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&amp;gt;                         &amp;gt; an&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;p&gt;最下段の &lt;code&gt;&amp;gt;&lt;/code&gt; が入力欄で、打った文字を query と呼ぶ。その上の &lt;code&gt;3/3&lt;/code&gt; は「一致した件数/全体の件数」、一覧の &lt;code&gt;&amp;gt;&lt;/code&gt; は今のカーソルの位置。
+候補は下から上へ並ぶ。矢印キーでカーソルを動かし、Enter で確定、ESC で中断する。&lt;/p&gt;</description>
+    </item>
+  </channel>
+</rss>

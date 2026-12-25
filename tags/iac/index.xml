@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>iac on tac lifelog</title>
+    <link>https://tro3373.github.io/tags/iac/</link>
+    <description>Recent content in iac on tac lifelog</description>
+    <image>
+      <title>tac lifelog</title>
+      <url>https://tro3373.github.io/favicon.png</url>
+      <link>https://tro3373.github.io/favicon.png</link>
+    </image>
+    <generator>Hugo</generator>
+    <language>ja</language>
+    <lastBuildDate>Thu, 17 Dec 2026 21:39:19 +0900</lastBuildDate>
+    <atom:link href="https://tro3373.github.io/tags/iac/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>Terraform は文字列で渡した値に依存を張らない</title>
+      <link>https://tro3373.github.io/posts/2026/2026-11-06-terraform-implicit-dependency-pitfalls/</link>
+      <pubDate>Fri, 06 Nov 2026 13:36:46 +0900</pubDate>
+      <guid>https://tro3373.github.io/posts/2026/2026-11-06-terraform-implicit-dependency-pitfalls/</guid>
+      <description>&lt;p&gt;Terraform は、サーバやデータベースなどの構成をファイルに書き、そのとおりにクラウドの上へ作るコマンド。
+どれを先に作るかは、ファイルに書いた参照から Terraform が決める。この記事では、参照が無いために順序が付かず、初回だけ失敗する書き方と、順序を手で足したときに起きる問題を示す。&lt;/p&gt;
+&lt;p&gt;以下のコードと出力は Terraform v1.15.8 で確かめた。使ったのは &lt;code&gt;terraform init -backend=false&lt;/code&gt; と &lt;code&gt;terraform validate&lt;/code&gt; だけで、plan / apply は打っていない。
+GCP の API を呼ぶ節と data source の節は、作業ログの記録をもとに書いた。&lt;/p&gt;
+&lt;h2 id=&#34;まずterraform-の基本的な使い方&#34;&gt;まず、Terraform の基本的な使い方&lt;/h2&gt;
+&lt;h3 id=&#34;リソースを書く&#34;&gt;リソースを書く&lt;/h3&gt;
+&lt;p&gt;拡張子 &lt;code&gt;.tf&lt;/code&gt; のファイルに、作りたいものを書く。&lt;/p&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-hcl&#34; data-lang=&#34;hcl&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;c1&#34;&gt;# main.tf
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;k&#34;&gt;variable&lt;/span&gt; &lt;span class=&#34;s2&#34;&gt;&amp;#34;greeting&amp;#34;&lt;/span&gt; {
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;n&#34;&gt;  type&lt;/span&gt;    &lt;span class=&#34;o&#34;&gt;=&lt;/span&gt; &lt;span class=&#34;k&#34;&gt;string&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;n&#34;&gt;  default&lt;/span&gt; &lt;span class=&#34;o&#34;&gt;=&lt;/span&gt; &lt;span class=&#34;s2&#34;&gt;&amp;#34;hello&amp;#34;&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;}
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;k&#34;&gt;resource&lt;/span&gt; &lt;span class=&#34;s2&#34;&gt;&amp;#34;terraform_data&amp;#34; &amp;#34;first&amp;#34;&lt;/span&gt; {
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;n&#34;&gt;  input&lt;/span&gt; &lt;span class=&#34;o&#34;&gt;=&lt;/span&gt; &lt;span class=&#34;k&#34;&gt;var&lt;/span&gt;&lt;span class=&#34;p&#34;&gt;.&lt;/span&gt;&lt;span class=&#34;k&#34;&gt;greeting&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;}
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;k&#34;&gt;resource&lt;/span&gt; &lt;span class=&#34;s2&#34;&gt;&amp;#34;terraform_data&amp;#34; &amp;#34;second&amp;#34;&lt;/span&gt; {
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;n&#34;&gt;  input&lt;/span&gt; &lt;span class=&#34;o&#34;&gt;=&lt;/span&gt; &lt;span class=&#34;k&#34;&gt;terraform_data&lt;/span&gt;&lt;span class=&#34;p&#34;&gt;.&lt;/span&gt;&lt;span class=&#34;k&#34;&gt;first&lt;/span&gt;&lt;span class=&#34;p&#34;&gt;.&lt;/span&gt;&lt;span class=&#34;k&#34;&gt;output&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;}
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;k&#34;&gt;output&lt;/span&gt; &lt;span class=&#34;s2&#34;&gt;&amp;#34;second_id&amp;#34;&lt;/span&gt; {
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;n&#34;&gt;  value&lt;/span&gt; &lt;span class=&#34;o&#34;&gt;=&lt;/span&gt; &lt;span class=&#34;k&#34;&gt;terraform_data&lt;/span&gt;&lt;span class=&#34;p&#34;&gt;.&lt;/span&gt;&lt;span class=&#34;k&#34;&gt;second&lt;/span&gt;&lt;span class=&#34;p&#34;&gt;.&lt;/span&gt;&lt;span class=&#34;k&#34;&gt;id&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;}&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;code&gt;resource &amp;quot;&amp;lt;種類&amp;gt;&amp;quot; &amp;quot;&amp;lt;名前&amp;gt;&amp;quot;&lt;/code&gt;: 作るもの 1 つ (リソース)。種類は、クラウドのデータベースや権限の設定など。&lt;code&gt;terraform_data&lt;/code&gt; は、渡した値を持つだけで外には何も作らない種類で、クラウドのアカウントが無くても試せる。この記事の例は、本物のリソースの代わりにこれを使う&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;input = ...&lt;/code&gt;: リソースに渡す設定。作ったリソースが持つ値は &lt;code&gt;&amp;lt;種類&amp;gt;.&amp;lt;名前&amp;gt;.&amp;lt;属性&amp;gt;&lt;/code&gt; で読む。&lt;code&gt;terraform_data&lt;/code&gt; は、&lt;code&gt;input&lt;/code&gt; に渡した値を属性 &lt;code&gt;output&lt;/code&gt; で返し、ほかに属性 &lt;code&gt;id&lt;/code&gt; を持つ&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;variable&lt;/code&gt;: 外から渡せる変数。&lt;code&gt;var.&amp;lt;名前&amp;gt;&lt;/code&gt; で読む。値は &lt;code&gt;default&lt;/code&gt; のほかに、&lt;code&gt;terraform.tfvars&lt;/code&gt; というファイルか、&lt;code&gt;-var=&#39;greeting=hi&#39;&lt;/code&gt; のようなオプションで渡す&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;output&lt;/code&gt;: 外へ出す値&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3 id=&#34;initvalidateplanapply&#34;&gt;init、validate、plan、apply&lt;/h3&gt;
+&lt;table&gt;
+	&lt;thead&gt;
+			&lt;tr&gt;
+					&lt;th&gt;コマンド&lt;/th&gt;
+					&lt;th&gt;働き&lt;/th&gt;
+			&lt;/tr&gt;
+	&lt;/thead&gt;
+	&lt;tbody&gt;
+			&lt;tr&gt;
+					&lt;td&gt;&lt;code&gt;terraform init&lt;/code&gt;&lt;/td&gt;
+					&lt;td&gt;そのディレクトリで使う部品 (後で説明する provider と module) を用意する。最初に 1 度打つ&lt;/td&gt;
+			&lt;/tr&gt;
+			&lt;tr&gt;
+					&lt;td&gt;&lt;code&gt;terraform validate&lt;/code&gt;&lt;/td&gt;
+					&lt;td&gt;書き方と参照の誤りを調べる。クラウドには問い合わせない&lt;/td&gt;
+			&lt;/tr&gt;
+			&lt;tr&gt;
+					&lt;td&gt;&lt;code&gt;terraform plan&lt;/code&gt;&lt;/td&gt;
+					&lt;td&gt;今あるものとファイルを比べ、作る・変える・消すものを表示する。実行はしない&lt;/td&gt;
+			&lt;/tr&gt;
+			&lt;tr&gt;
+					&lt;td&gt;&lt;code&gt;terraform apply&lt;/code&gt;&lt;/td&gt;
+					&lt;td&gt;変更を実行する&lt;/td&gt;
+			&lt;/tr&gt;
+	&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;p&gt;&lt;code&gt;main.tf&lt;/code&gt; を置いたディレクトリで、init と validate を打つ。&lt;/p&gt;</description>
+    </item>
+  </channel>
+</rss>
