@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>yaml on tac lifelog</title>
+    <link>https://tro3373.github.io/tags/yaml/</link>
+    <description>Recent content in yaml on tac lifelog</description>
+    <image>
+      <title>tac lifelog</title>
+      <url>https://tro3373.github.io/favicon.png</url>
+      <link>https://tro3373.github.io/favicon.png</link>
+    </image>
+    <generator>Hugo</generator>
+    <language>ja</language>
+    <lastBuildDate>Thu, 17 Dec 2026 21:39:19 +0900</lastBuildDate>
+    <atom:link href="https://tro3373.github.io/tags/yaml/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>YAML の引用符が変える値の型と書き出しの形</title>
+      <link>https://tro3373.github.io/posts/2026/2026-12-13-yaml-quotes-read-write/</link>
+      <pubDate>Sun, 13 Dec 2026 13:40:23 +0900</pubDate>
+      <guid>https://tro3373.github.io/posts/2026/2026-12-13-yaml-quotes-read-write/</guid>
+      <description>&lt;p&gt;YAML は、設定ファイルによく使われるデータの書き方。&lt;code&gt;port: 8080&lt;/code&gt; のように、引用符を付けなくても値を書ける。
+同じ値でも、引用符の有無と、読むライブラリによって、文字列になったり数値や null になったりする。この記事では、どの書き方で値が変わるかと、プログラムで書き出した YAML の形が元と変わる場面を示す。&lt;/p&gt;
+&lt;p&gt;以下は Linux x86_64 で、YAML を読む道具を 4 つ使い、次の版で実測した。それぞれの道具は、基本的な使い方で説明する。&lt;/p&gt;
+&lt;table&gt;
+	&lt;thead&gt;
+			&lt;tr&gt;
+					&lt;th&gt;読み手&lt;/th&gt;
+					&lt;th&gt;版&lt;/th&gt;
+			&lt;/tr&gt;
+	&lt;/thead&gt;
+	&lt;tbody&gt;
+			&lt;tr&gt;
+					&lt;td&gt;PyYAML&lt;/td&gt;
+					&lt;td&gt;6.0.4 (Python 3.14.10)&lt;/td&gt;
+			&lt;/tr&gt;
+			&lt;tr&gt;
+					&lt;td&gt;go-yaml (&lt;code&gt;go.yaml.in/yaml/v3&lt;/code&gt; と &lt;code&gt;go.yaml.in/yaml/v4&lt;/code&gt;)&lt;/td&gt;
+					&lt;td&gt;v3.0.6 と v4.0.0 (go 1.27.3)&lt;/td&gt;
+			&lt;/tr&gt;
+			&lt;tr&gt;
+					&lt;td&gt;yq (mikefarah 版)&lt;/td&gt;
+					&lt;td&gt;v4.54.3&lt;/td&gt;
+			&lt;/tr&gt;
+			&lt;tr&gt;
+					&lt;td&gt;npm の yaml&lt;/td&gt;
+					&lt;td&gt;2.9.1 (node v26.13.1)&lt;/td&gt;
+			&lt;/tr&gt;
+	&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;h2 id=&#34;まずyaml-の基本的な使い方&#34;&gt;まず、YAML の基本的な使い方&lt;/h2&gt;
+&lt;h3 id=&#34;設定を書く&#34;&gt;設定を書く&lt;/h3&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-yaml&#34; data-lang=&#34;yaml&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;c&#34;&gt;# app.yaml&lt;/span&gt;&lt;span class=&#34;w&#34;&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;nt&#34;&gt;name&lt;/span&gt;&lt;span class=&#34;p&#34;&gt;:&lt;/span&gt;&lt;span class=&#34;w&#34;&gt; &lt;/span&gt;&lt;span class=&#34;l&#34;&gt;demo&lt;/span&gt;&lt;span class=&#34;w&#34;&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;nt&#34;&gt;port&lt;/span&gt;&lt;span class=&#34;p&#34;&gt;:&lt;/span&gt;&lt;span class=&#34;w&#34;&gt; &lt;/span&gt;&lt;span class=&#34;m&#34;&gt;8080&lt;/span&gt;&lt;span class=&#34;w&#34;&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;nt&#34;&gt;debug&lt;/span&gt;&lt;span class=&#34;p&#34;&gt;:&lt;/span&gt;&lt;span class=&#34;w&#34;&gt; &lt;/span&gt;&lt;span class=&#34;kc&#34;&gt;true&lt;/span&gt;&lt;span class=&#34;w&#34;&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;nt&#34;&gt;owner&lt;/span&gt;&lt;span class=&#34;p&#34;&gt;:&lt;/span&gt;&lt;span class=&#34;w&#34;&gt; &lt;/span&gt;&lt;span class=&#34;kc&#34;&gt;null&lt;/span&gt;&lt;span class=&#34;w&#34;&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;nt&#34;&gt;tags&lt;/span&gt;&lt;span class=&#34;p&#34;&gt;:&lt;/span&gt;&lt;span class=&#34;w&#34;&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;w&#34;&gt;  &lt;/span&gt;- &lt;span class=&#34;l&#34;&gt;web&lt;/span&gt;&lt;span class=&#34;w&#34;&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;w&#34;&gt;  &lt;/span&gt;- &lt;span class=&#34;l&#34;&gt;api&lt;/span&gt;&lt;span class=&#34;w&#34;&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;nt&#34;&gt;db&lt;/span&gt;&lt;span class=&#34;p&#34;&gt;:&lt;/span&gt;&lt;span class=&#34;w&#34;&gt; &lt;/span&gt;{&lt;span class=&#34;nt&#34;&gt;host&lt;/span&gt;&lt;span class=&#34;p&#34;&gt;:&lt;/span&gt;&lt;span class=&#34;w&#34;&gt; &lt;/span&gt;&lt;span class=&#34;nt&#34;&gt;localhost, port&lt;/span&gt;&lt;span class=&#34;p&#34;&gt;:&lt;/span&gt;&lt;span class=&#34;w&#34;&gt; &lt;/span&gt;&lt;span class=&#34;m&#34;&gt;5432&lt;/span&gt;}&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;p&gt;yq は、YAML から値を取り出したり、別の形式に変えたりするコマンド。&lt;code&gt;-o=json&lt;/code&gt; で JSON にすると、YAML がどう読まれたかが分かる。&lt;code&gt;.&lt;/code&gt; は、ファイル全体を指す。&lt;/p&gt;</description>
+    </item>
+    <item>
+      <title>YAMLでの複数行文字列指定と改行方法</title>
+      <link>https://tro3373.github.io/posts/2023/2023-12-12-how-do-i-break-a-string-in-yaml-over-muliple-lines/</link>
+      <pubDate>Tue, 12 Dec 2023 06:23:17 +0900</pubDate>
+      <guid>https://tro3373.github.io/posts/2023/2023-12-12-how-do-i-break-a-string-in-yaml-over-muliple-lines/</guid>
+      <description>&lt;ul&gt;
+&lt;li&gt;YAMLでは複数行文字列を指定する際、特定の記法を用いる&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;|&lt;/code&gt; を使用すると、改行がそのまま反映される&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;&amp;gt;&lt;/code&gt; を使用すると、改行がスペースに変換される
+&lt;ul&gt;
+&lt;li&gt;&lt;code&gt;|&lt;/code&gt; との違いは行末の扱い方&lt;/li&gt;
+&lt;/ul&gt;
+&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;|-&lt;/code&gt; のように最後に &lt;code&gt;-&lt;/code&gt; をつけると最後の改行がなくなる&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;|+&lt;/code&gt; のように最後に &lt;code&gt;+&lt;/code&gt; をつけると改行がそのまま反映される&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;&amp;quot;&lt;/code&gt;, &lt;code&gt;&#39;&lt;/code&gt; または、なにもつけない場合で、改行したくない場合は &lt;code&gt;\&lt;/code&gt; でエスケープする&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&#34;refs&#34;&gt;Refs&lt;/h2&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;a class=&#34;link&#34; href=&#34;https://stackoverflow.com/questions/3790454/how-do-i-break-a-string-in-yaml-over-multiple-lines/21699210#21699210&#34;
+  
+   target=&#34;_blank&#34; rel=&#34;noopener&#34; &gt;
+  syntax - How do I break a string in YAML over multiple lines? - Stack Overflow
+&lt;/a&gt;
+&lt;/li&gt;
+&lt;/ul&gt;</description>
+    </item>
+  </channel>
+</rss>

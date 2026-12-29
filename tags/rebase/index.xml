@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>rebase on tac lifelog</title>
+    <link>https://tro3373.github.io/tags/rebase/</link>
+    <description>Recent content in rebase on tac lifelog</description>
+    <image>
+      <title>tac lifelog</title>
+      <url>https://tro3373.github.io/favicon.png</url>
+      <link>https://tro3373.github.io/favicon.png</link>
+    </image>
+    <generator>Hugo</generator>
+    <language>ja</language>
+    <lastBuildDate>Thu, 17 Dec 2026 21:34:27 +0900</lastBuildDate>
+    <atom:link href="https://tro3373.github.io/tags/rebase/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>rebase 後の merge-base は分岐点を返さない</title>
+      <link>https://tro3373.github.io/posts/2026/2026-09-29-git-rebase-fork-point-pitfalls/</link>
+      <pubDate>Tue, 29 Sep 2026 13:34:34 +0900</pubDate>
+      <guid>https://tro3373.github.io/posts/2026/2026-09-29-git-rebase-fork-point-pitfalls/</guid>
+      <description>&lt;p&gt;&lt;code&gt;git rebase&lt;/code&gt; は、ブランチで積んだコミットを、別のブランチの先頭に載せ直すコマンド。作業中のブランチに、その間に進んだ &lt;code&gt;main&lt;/code&gt; の変更を取り込むときなどに使う。
+この記事では、rebase の基本的な使い方と、rebase の後や競合したときに結果を読み違えやすい箇所を、動く最小の例とその出力で示す。&lt;/p&gt;
+&lt;p&gt;基本的な使い方の節は git 2.56.1 で、落とし穴の節はすべて git 2.55.0 で実測した。&lt;code&gt;pull.rebase&lt;/code&gt; や &lt;code&gt;rerere.enabled&lt;/code&gt; などの利用者設定で結果が変わるので、&lt;code&gt;GIT_CONFIG_GLOBAL=/dev/null&lt;/code&gt; で &lt;code&gt;~/.gitconfig&lt;/code&gt; を読ませずに実行している。&lt;/p&gt;
+&lt;h2 id=&#34;まずgit-rebase-の基本的な使い方&#34;&gt;まず、git rebase の基本的な使い方&lt;/h2&gt;
+&lt;h3 id=&#34;ブランチを-main-の先頭に載せ直す&#34;&gt;ブランチを main の先頭に載せ直す&lt;/h3&gt;
+&lt;p&gt;&lt;code&gt;main&lt;/code&gt; から &lt;code&gt;feat&lt;/code&gt; を切ってコミットし、その間に &lt;code&gt;main&lt;/code&gt; も進んだ状態を作る。&lt;/p&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-sh&#34; data-lang=&#34;sh&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;git init -q -b main demo &lt;span class=&#34;o&#34;&gt;&amp;amp;&amp;amp;&lt;/span&gt; &lt;span class=&#34;nb&#34;&gt;cd&lt;/span&gt; demo
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;nb&#34;&gt;echo&lt;/span&gt; a &amp;gt; a.txt &lt;span class=&#34;o&#34;&gt;&amp;amp;&amp;amp;&lt;/span&gt; git add a.txt &lt;span class=&#34;o&#34;&gt;&amp;amp;&amp;amp;&lt;/span&gt; git commit -qm &lt;span class=&#34;s2&#34;&gt;&amp;#34;init&amp;#34;&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;git switch -qc feat      &lt;span class=&#34;c1&#34;&gt;# feat を作って移る&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;nb&#34;&gt;echo&lt;/span&gt; f &amp;gt; f.txt &lt;span class=&#34;o&#34;&gt;&amp;amp;&amp;amp;&lt;/span&gt; git add f.txt &lt;span class=&#34;o&#34;&gt;&amp;amp;&amp;amp;&lt;/span&gt; git commit -qm &lt;span class=&#34;s2&#34;&gt;&amp;#34;feat: f.txt&amp;#34;&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;git switch -q main
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;nb&#34;&gt;echo&lt;/span&gt; m &amp;gt; m.txt &lt;span class=&#34;o&#34;&gt;&amp;amp;&amp;amp;&lt;/span&gt; git add m.txt &lt;span class=&#34;o&#34;&gt;&amp;amp;&amp;amp;&lt;/span&gt; git commit -qm &lt;span class=&#34;s2&#34;&gt;&amp;#34;main: m.txt&amp;#34;&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;git switch -q feat&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-console&#34; data-lang=&#34;console&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; git log --oneline --graph main feat
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;* 2e012ef main: m.txt
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;| * 4e2ef43 feat: f.txt
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;|/  
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;* 3cad35e init
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; git merge-base main HEAD
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;3cad35ef96ff9662d2b145ec47beeb64337aeb79
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;p&gt;&lt;code&gt;git log --graph&lt;/code&gt; は、コミットとその親のつながりを線で出す。このつながりをコミットグラフと呼ぶ。
+HEAD は、いま checkout しているコミットを指す名前で、ここでは &lt;code&gt;feat&lt;/code&gt; の先頭。&lt;code&gt;HEAD~1&lt;/code&gt; や &lt;code&gt;main~2&lt;/code&gt; は、そこから 1 つ前、2 つ前のコミットを表す。
+&lt;code&gt;feat&lt;/code&gt; と &lt;code&gt;main&lt;/code&gt; は &lt;code&gt;init&lt;/code&gt; のコミットで分かれている。この分かれた位置を分岐点と呼ぶ。&lt;code&gt;git merge-base A B&lt;/code&gt; は、A と B の両方から親を辿って着く、最も新しい共通のコミットを返す。rebase の前なら、それが分岐点になる。&lt;/p&gt;</description>
+    </item>
+  </channel>
+</rss>

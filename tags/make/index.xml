@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>make on tac lifelog</title>
+    <link>https://tro3373.github.io/tags/make/</link>
+    <description>Recent content in make on tac lifelog</description>
+    <image>
+      <title>tac lifelog</title>
+      <url>https://tro3373.github.io/favicon.png</url>
+      <link>https://tro3373.github.io/favicon.png</link>
+    </image>
+    <generator>Hugo</generator>
+    <language>ja</language>
+    <lastBuildDate>Thu, 17 Dec 2026 20:50:01 +0900</lastBuildDate>
+    <atom:link href="https://tro3373.github.io/tags/make/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>GNU Make は未定義の変数を空文字にする</title>
+      <link>https://tro3373.github.io/posts/2026/2026-09-28-gnu-make-expansion-silent-failures/</link>
+      <pubDate>Mon, 28 Sep 2026 13:50:37 +0900</pubDate>
+      <guid>https://tro3373.github.io/posts/2026/2026-09-28-gnu-make-expansion-silent-failures/</guid>
+      <description>&lt;p&gt;make は、&lt;code&gt;Makefile&lt;/code&gt; というファイルに書いたコマンドを、付けた名前で呼び出して実行する道具。&lt;code&gt;make build&lt;/code&gt; と打つと、&lt;code&gt;build&lt;/code&gt; という名前の下に書いたコマンドが走る。
+make には、間違いをエラーにせずに先へ進む挙動が多い。この記事では、そうした落とし穴を、動く最小の Makefile とその出力で示す。&lt;/p&gt;
+&lt;p&gt;コードと出力は、すべて GNU Make 4.4.1 (bash 5.3、git 2.56.1) で実測した。&lt;/p&gt;
+&lt;h2 id=&#34;まずmake-の基本的な使い方&#34;&gt;まず、make の基本的な使い方&lt;/h2&gt;
+&lt;h3 id=&#34;ターゲットとレシピ&#34;&gt;ターゲットとレシピ&lt;/h3&gt;
+&lt;p&gt;&lt;code&gt;Makefile&lt;/code&gt; には、名前と、その名前で走らせるコマンドを書く。&lt;/p&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-make&#34; data-lang=&#34;make&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;nf&#34;&gt;hello&lt;/span&gt;&lt;span class=&#34;o&#34;&gt;:&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;	&lt;span class=&#34;nb&#34;&gt;echo&lt;/span&gt; hello
+&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-console&#34; data-lang=&#34;console&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; make hello
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;echo hello
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;hello
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;p&gt;行頭に書いた名前 (&lt;code&gt;hello&lt;/code&gt;) をターゲット (target)、その下にタブで字下げして書いたコマンドの行をレシピ (recipe) と呼ぶ。
+make はレシピを 1 行ずつ、その行を表示してからシェルに渡して実行する。行頭に &lt;code&gt;@&lt;/code&gt; を付けた行は、表示せずに実行する。行頭に &lt;code&gt;+&lt;/code&gt; を付けた行は、後で説明する &lt;code&gt;-n&lt;/code&gt; を付けたときにも実行する。
+ターゲットを付けずに &lt;code&gt;make&lt;/code&gt; とだけ打つと、Makefile の最初のターゲットが走る。コマンドラインに書いたターゲットをゴール (goal) と呼ぶ。&lt;/p&gt;
+&lt;p&gt;レシピは、&lt;code&gt;;&lt;/code&gt; の後ろに続けて 1 行で書くこともできる。この記事の短い例はこの形で書く。&lt;/p&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-make&#34; data-lang=&#34;make&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;nf&#34;&gt;hello&lt;/span&gt;&lt;span class=&#34;o&#34;&gt;:&lt;/span&gt; ; @&lt;span class=&#34;n&#34;&gt;echo&lt;/span&gt; &lt;span class=&#34;n&#34;&gt;hello&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;h3 id=&#34;前提条件とファイル&#34;&gt;前提条件とファイル&lt;/h3&gt;
+&lt;p&gt;ターゲットの &lt;code&gt;:&lt;/code&gt; の右には、先に用意しておくもの (前提条件、prerequisite) を書く。&lt;/p&gt;</description>
+    </item>
+  </channel>
+</rss>

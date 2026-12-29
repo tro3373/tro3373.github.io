@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>branch on tac lifelog</title>
+    <link>https://tro3373.github.io/tags/branch/</link>
+    <description>Recent content in branch on tac lifelog</description>
+    <image>
+      <title>tac lifelog</title>
+      <url>https://tro3373.github.io/favicon.png</url>
+      <link>https://tro3373.github.io/favicon.png</link>
+    </image>
+    <generator>Hugo</generator>
+    <language>ja</language>
+    <lastBuildDate>Thu, 17 Dec 2026 21:34:27 +0900</lastBuildDate>
+    <atom:link href="https://tro3373.github.io/tags/branch/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>--merged は squash merge を見落とす</title>
+      <link>https://tro3373.github.io/posts/2026/2026-11-25-git-merged-branch-detection/</link>
+      <pubDate>Wed, 25 Nov 2026 13:38:17 +0900</pubDate>
+      <guid>https://tro3373.github.io/posts/2026/2026-11-25-git-merged-branch-detection/</guid>
+      <description>&lt;p&gt;git のブランチは、作業を分けて進め、終わったら &lt;code&gt;main&lt;/code&gt; などに取り込む。取り込み終えたブランチを片付けるには、どれが取り込み済みかを見分ける必要がある。
+この記事では、取り込み済みのブランチを調べる git のコマンドが何を比べているかと、取り込み方によって答えが食い違う場面を、動く最小の例とその出力で示す。&lt;/p&gt;
+&lt;p&gt;以下はすべて git 2.56.1 で実測した。&lt;code&gt;GIT_CONFIG_GLOBAL=/dev/null&lt;/code&gt; で &lt;code&gt;~/.gitconfig&lt;/code&gt; を読ませず、コミットの日時を固定して実行している。&lt;/p&gt;
+&lt;h2 id=&#34;まず取り込み済みのブランチを調べる-git-の基本的な使い方&#34;&gt;まず、取り込み済みのブランチを調べる git の基本的な使い方&lt;/h2&gt;
+&lt;h3 id=&#34;git-branch---merged-で一覧しgit-branch--d-で消す&#34;&gt;&lt;code&gt;git branch --merged&lt;/code&gt; で一覧し、&lt;code&gt;git branch -d&lt;/code&gt; で消す&lt;/h3&gt;
+&lt;p&gt;&lt;code&gt;main&lt;/code&gt; から &lt;code&gt;feat&lt;/code&gt; を切って 1 つコミットし、&lt;code&gt;main&lt;/code&gt; に戻る。&lt;/p&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-sh&#34; data-lang=&#34;sh&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;git init -q -b main demo &lt;span class=&#34;o&#34;&gt;&amp;amp;&amp;amp;&lt;/span&gt; &lt;span class=&#34;nb&#34;&gt;cd&lt;/span&gt; demo
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;git commit -q --allow-empty -m init      &lt;span class=&#34;c1&#34;&gt;# ファイルの変更が無くても、コミットを作る&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;git switch -qc feat                      &lt;span class=&#34;c1&#34;&gt;# feat を作って移る&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;nb&#34;&gt;echo&lt;/span&gt; &lt;span class=&#34;m&#34;&gt;1&lt;/span&gt; &amp;gt; f.txt &lt;span class=&#34;o&#34;&gt;&amp;amp;&amp;amp;&lt;/span&gt; git add f.txt &lt;span class=&#34;o&#34;&gt;&amp;amp;&amp;amp;&lt;/span&gt; git commit -qm &lt;span class=&#34;s2&#34;&gt;&amp;#34;feat: f.txt&amp;#34;&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;git switch -q main&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-console&#34; data-lang=&#34;console&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; git branch --merged main
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;* main
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; git log --oneline main..feat
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;701686f feat: f.txt
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; git rev-list --count main..feat
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;1
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;p&gt;&lt;code&gt;git branch --merged main&lt;/code&gt; は、&lt;code&gt;main&lt;/code&gt; に取り込み済みのブランチを一覧する。取り込む前なので、&lt;code&gt;feat&lt;/code&gt; は出ない。取り込み先のブランチを base と呼ぶ。この記事では &lt;code&gt;main&lt;/code&gt;。
+checkout は、ブランチを選んで、その先頭のコミットのファイルを手元に並べる操作 (&lt;code&gt;git switch&lt;/code&gt; もこれを行う)。ファイルを並べたディレクトリを作業ツリーと呼ぶ。一覧の &lt;code&gt;*&lt;/code&gt; は、いま checkout しているブランチ。HEAD は、いま checkout しているブランチ (またはコミット) を指す名前。
+&lt;code&gt;main..feat&lt;/code&gt; は、&lt;code&gt;feat&lt;/code&gt; から辿れて &lt;code&gt;main&lt;/code&gt; から辿れないコミットの範囲。コミットは親のコミットを記録していて、ブランチの先頭から親を順に遡って着けることを「辿れる」と呼ぶ。&lt;code&gt;git rev-list --count&lt;/code&gt; は、その範囲のコミットの数を出す。&lt;code&gt;main~1&lt;/code&gt; や &lt;code&gt;HEAD~1&lt;/code&gt; は、そこから親を 1 つ遡ったコミットを表す。&lt;/p&gt;</description>
+    </item>
+  </channel>
+</rss>

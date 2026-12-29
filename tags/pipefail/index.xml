@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>pipefail on tac lifelog</title>
+    <link>https://tro3373.github.io/tags/pipefail/</link>
+    <description>Recent content in pipefail on tac lifelog</description>
+    <image>
+      <title>tac lifelog</title>
+      <url>https://tro3373.github.io/favicon.png</url>
+      <link>https://tro3373.github.io/favicon.png</link>
+    </image>
+    <generator>Hugo</generator>
+    <language>ja</language>
+    <lastBuildDate>Thu, 17 Dec 2026 21:36:00 +0900</lastBuildDate>
+    <atom:link href="https://tro3373.github.io/tags/pipefail/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>bash のパイプは末尾のコマンドの終了コードを返す</title>
+      <link>https://tro3373.github.io/posts/2026/2026-10-27-bash-pipeline-exit-status-sigpipe/</link>
+      <pubDate>Tue, 27 Oct 2026 13:39:45 +0900</pubDate>
+      <guid>https://tro3373.github.io/posts/2026/2026-10-27-bash-pipeline-exit-status-sigpipe/</guid>
+      <description>&lt;p&gt;bash のパイプ &lt;code&gt;a | b&lt;/code&gt; は、コマンド a の出力を、コマンド b の入力へ直接つなぐ書き方。
+つないだコマンドのどれかが失敗しても、パイプ全体は成功に見えることがある。逆に、欲しい結果が取れたのに失敗になることもある。この記事では、その条件と対策を、最小のコードとその出力で示す。&lt;/p&gt;
+&lt;p&gt;落とし穴の節と「パイプの終了コードはどのコマンドのものか」の節は、GNU bash 5.3.15 / GNU coreutils 9.11 / GNU grep 3.12 / Linux x86_64 で実測した。&lt;code&gt;mapfile &amp;lt; &amp;lt;(cmd)&lt;/code&gt; の節の 2 つ目のコードと、それ以外の基本的な使い方の例は、GNU bash 5.3.20 / GNU coreutils 9.12 で実測した。回数を書いたものはタイミングで決まるので、環境によって数字が変わる。&lt;/p&gt;
+&lt;h2 id=&#34;まずbash-のパイプの基本的な使い方&#34;&gt;まず、bash のパイプの基本的な使い方&lt;/h2&gt;
+&lt;h3 id=&#34;パイプでつなぐ&#34;&gt;パイプでつなぐ&lt;/h3&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-console&#34; data-lang=&#34;console&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; &lt;span class=&#34;nb&#34;&gt;printf&lt;/span&gt; &lt;span class=&#34;s1&#34;&gt;&amp;#39;b\na\n&amp;#39;&lt;/span&gt; &lt;span class=&#34;p&#34;&gt;|&lt;/span&gt; sort
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;a
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;b
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;p&gt;&lt;code&gt;printf&lt;/code&gt; が出した 2 行を、&lt;code&gt;sort&lt;/code&gt; が受け取って並べ替えた。この記事では、左の &lt;code&gt;printf&lt;/code&gt; を書き手 (上流)、右の &lt;code&gt;sort&lt;/code&gt; を読み手と呼ぶ。
+両方のコマンドは同時に動く。書き手の出力は、OS が持つ一時的な置き場 (パイプのバッファ) に入り、読み手がそこから読む。&lt;/p&gt;
+&lt;p&gt;コマンドには、入力を読む標準入力 (stdin) と、結果を出す標準出力 (stdout)、エラーを出す標準エラー出力 (stderr) がある。パイプがつなぐのは stdout だけで、stderr は画面に出る。&lt;/p&gt;</description>
+    </item>
+  </channel>
+</rss>

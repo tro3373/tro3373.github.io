@@ -1,0 +1,398 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>git on tac lifelog</title>
+    <link>https://tro3373.github.io/tags/git/</link>
+    <description>Recent content in git on tac lifelog</description>
+    <image>
+      <title>tac lifelog</title>
+      <url>https://tro3373.github.io/favicon.png</url>
+      <link>https://tro3373.github.io/favicon.png</link>
+    </image>
+    <generator>Hugo</generator>
+    <language>ja</language>
+    <lastBuildDate>Thu, 17 Dec 2026 21:35:14 +0900</lastBuildDate>
+    <atom:link href="https://tro3373.github.io/tags/git/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>git diff HEAD は untracked を見ない</title>
+      <link>https://tro3373.github.io/posts/2026/2026-12-12-git-scripts-missed-changes/</link>
+      <pubDate>Sat, 12 Dec 2026 13:39:29 +0900</pubDate>
+      <guid>https://tro3373.github.io/posts/2026/2026-12-12-git-scripts-missed-changes/</guid>
+      <description>&lt;p&gt;git は、ファイルの変更を記録する道具。「変更があれば commit する」「変更が無ければ消す」のように、git の出力や終了コードで処理を分けるスクリプトもよく書かれる。
+この記事では、変更を調べる &lt;code&gt;git status&lt;/code&gt; と &lt;code&gt;git diff&lt;/code&gt; の基本的な使い方と、スクリプトから git を使ったときに変更を見落としたり、別の repo を書き換えたりする落とし穴を、動く最小の例とその出力で示す。&lt;/p&gt;
+&lt;p&gt;以下は git 2.56.1 / go 1.27.3 / Linux x86_64 で実測した。
+手元の設定が混ざらないよう、&lt;code&gt;GIT_CONFIG_GLOBAL=/dev/null&lt;/code&gt; と &lt;code&gt;GIT_CONFIG_NOSYSTEM=1&lt;/code&gt; で &lt;code&gt;~/.gitconfig&lt;/code&gt; と &lt;code&gt;/etc/gitconfig&lt;/code&gt; を読ませず、&lt;code&gt;XDG_CONFIG_HOME&lt;/code&gt; を空のディレクトリに向け、&lt;code&gt;mktemp -d&lt;/code&gt; で作ったディレクトリ (&lt;code&gt;$root&lt;/code&gt;) の下の repo で打った。出力の &lt;code&gt;&amp;lt;root&amp;gt;&lt;/code&gt; はそのディレクトリ。&lt;/p&gt;
+&lt;h2 id=&#34;まずgit-status-と-git-diff-の基本的な使い方&#34;&gt;まず、git status と git diff の基本的な使い方&lt;/h2&gt;
+&lt;h3 id=&#34;変更を一覧する&#34;&gt;変更を一覧する&lt;/h3&gt;
+&lt;p&gt;commit は、ファイルのその時点の内容を repo に記録する操作で、記録した 1 つずつをコミットと呼ぶ。&lt;code&gt;a.txt&lt;/code&gt; と &lt;code&gt;b.txt&lt;/code&gt; を commit してある repo で、3 通りの変更を作る。&lt;/p&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-sh&#34; data-lang=&#34;sh&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;nb&#34;&gt;echo&lt;/span&gt; &lt;span class=&#34;m&#34;&gt;2&lt;/span&gt; &amp;gt;&amp;gt; a.txt &lt;span class=&#34;o&#34;&gt;&amp;amp;&amp;amp;&lt;/span&gt; git add a.txt    &lt;span class=&#34;c1&#34;&gt;# 変えて add した&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;nb&#34;&gt;echo&lt;/span&gt; &lt;span class=&#34;m&#34;&gt;2&lt;/span&gt; &amp;gt;&amp;gt; b.txt                     &lt;span class=&#34;c1&#34;&gt;# 変えただけ&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;nb&#34;&gt;echo&lt;/span&gt; new &amp;gt; c.txt                    &lt;span class=&#34;c1&#34;&gt;# 新しく作った&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-console&#34; data-lang=&#34;console&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; git status
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;On branch main
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;Changes to be committed:
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;  (use &amp;#34;git restore --staged &amp;lt;file&amp;gt;...&amp;#34; to unstage)
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;	modified:   a.txt
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;err&#34;&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;Changes not staged for commit:
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;  (use &amp;#34;git add &amp;lt;file&amp;gt;...&amp;#34; to update what will be committed)
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;  (use &amp;#34;git restore &amp;lt;file&amp;gt;...&amp;#34; to discard changes in working directory)
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;	modified:   b.txt
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;err&#34;&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;Untracked files:
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;  (use &amp;#34;git add &amp;lt;file&amp;gt;...&amp;#34; to include in what will be committed)
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;	c.txt
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;err&#34;&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; git status --porcelain
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;M  a.txt
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt; M b.txt
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;?? c.txt
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;p&gt;&lt;code&gt;git status&lt;/code&gt; は人が読むための表示で、&lt;code&gt;--porcelain&lt;/code&gt; を付けるとスクリプトが読むための短い形になる。
+&lt;code&gt;git add&lt;/code&gt; した変更を staged、していない変更を unstaged、まだ一度も &lt;code&gt;git add&lt;/code&gt; していない新しいファイルを untracked と呼ぶ。&lt;/p&gt;</description>
+    </item>
+    <item>
+      <title>/ の無い gitignore のパターンは全階層に当たる</title>
+      <link>https://tro3373.github.io/posts/2026/2026-12-10-gitignore-where-rules-apply/</link>
+      <pubDate>Thu, 10 Dec 2026 13:36:05 +0900</pubDate>
+      <guid>https://tro3373.github.io/posts/2026/2026-12-10-gitignore-where-rules-apply/</guid>
+      <description>&lt;p&gt;&lt;code&gt;.gitignore&lt;/code&gt; は、git に無視させるファイルの名前を書いておくファイル。ビルドの成果物やログのように、commit しないファイルを &lt;code&gt;git status&lt;/code&gt; や &lt;code&gt;git add&lt;/code&gt; の対象から外す。
+この記事では、&lt;code&gt;.gitignore&lt;/code&gt; の基本的な書き方と、書いたつもりのパターンが当たりすぎたり効かなかったりする落とし穴を、動く最小の例とその出力で示す。&lt;/p&gt;
+&lt;p&gt;以下はすべて git 2.56.1 と go 1.27.3 で実測した。&lt;code&gt;GIT_CONFIG_GLOBAL=/dev/null&lt;/code&gt; で &lt;code&gt;~/.gitconfig&lt;/code&gt; を読ませず、&lt;code&gt;XDG_CONFIG_HOME&lt;/code&gt; (設定ファイルの置き場を指す環境変数) を空のディレクトリに向けて、そこに置かれる利用者全体の ignore のファイルも読ませずに実行している (全体の ignore の節だけは、わざと読ませる)。&lt;/p&gt;
+&lt;h2 id=&#34;まずgitignore-の基本的な使い方&#34;&gt;まず、.gitignore の基本的な使い方&lt;/h2&gt;
+&lt;h3 id=&#34;無視するファイルをパターンで書く&#34;&gt;無視するファイルをパターンで書く&lt;/h3&gt;
+&lt;p&gt;ソースの &lt;code&gt;main.c&lt;/code&gt; と、ビルドの成果物 &lt;code&gt;build/app&lt;/code&gt;、ログの &lt;code&gt;debug.log&lt;/code&gt; がある repo で試す。&lt;/p&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-sh&#34; data-lang=&#34;sh&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;git init -q -b main demo &lt;span class=&#34;o&#34;&gt;&amp;amp;&amp;amp;&lt;/span&gt; &lt;span class=&#34;nb&#34;&gt;cd&lt;/span&gt; demo    &lt;span class=&#34;c1&#34;&gt;# -b は最初のブランチの名前&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;mkdir build &lt;span class=&#34;o&#34;&gt;&amp;amp;&amp;amp;&lt;/span&gt; &lt;span class=&#34;nb&#34;&gt;echo&lt;/span&gt; x &amp;gt; build/app &lt;span class=&#34;o&#34;&gt;&amp;amp;&amp;amp;&lt;/span&gt; &lt;span class=&#34;nb&#34;&gt;echo&lt;/span&gt; x &amp;gt; debug.log &lt;span class=&#34;o&#34;&gt;&amp;amp;&amp;amp;&lt;/span&gt; &lt;span class=&#34;nb&#34;&gt;echo&lt;/span&gt; x &amp;gt; main.c&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-console&#34; data-lang=&#34;console&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; git status --porcelain
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;?? build/
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;?? debug.log
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;?? main.c
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; &lt;span class=&#34;nb&#34;&gt;printf&lt;/span&gt; &lt;span class=&#34;s2&#34;&gt;&amp;#34;%s\n&amp;#34;&lt;/span&gt; &lt;span class=&#34;s2&#34;&gt;&amp;#34;*.log&amp;#34;&lt;/span&gt; &lt;span class=&#34;s2&#34;&gt;&amp;#34;build/&amp;#34;&lt;/span&gt; &amp;gt; .gitignore
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; git status --porcelain
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;?? .gitignore
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;?? main.c
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; git add -A &lt;span class=&#34;o&#34;&gt;&amp;amp;&amp;amp;&lt;/span&gt; git ls-files
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;.gitignore
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;main.c
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;p&gt;&lt;code&gt;.gitignore&lt;/code&gt; の 1 行が 1 つのパターンになる。&lt;code&gt;*.log&lt;/code&gt; と &lt;code&gt;build/&lt;/code&gt; を書くと、&lt;code&gt;debug.log&lt;/code&gt; と &lt;code&gt;build/&lt;/code&gt; が &lt;code&gt;git status&lt;/code&gt; から消え、すべてを add する &lt;code&gt;git add -A&lt;/code&gt; でも入らない。&lt;code&gt;git ls-files&lt;/code&gt; は、git が追跡しているファイルの一覧を出す。
+パターンに当たって無視されることを、ignore される、と書く。&lt;code&gt;git add&lt;/code&gt; したかコミットに入っているファイルを追跡中、どちらでもないファイルを untracked と呼ぶ。ignore が効くのは untracked のファイルだけで、追跡中のファイルはパターンに当たっても変更が &lt;code&gt;git status&lt;/code&gt; に出る。&lt;/p&gt;</description>
+    </item>
+    <item>
+      <title>--merged は squash merge を見落とす</title>
+      <link>https://tro3373.github.io/posts/2026/2026-11-25-git-merged-branch-detection/</link>
+      <pubDate>Wed, 25 Nov 2026 13:38:17 +0900</pubDate>
+      <guid>https://tro3373.github.io/posts/2026/2026-11-25-git-merged-branch-detection/</guid>
+      <description>&lt;p&gt;git のブランチは、作業を分けて進め、終わったら &lt;code&gt;main&lt;/code&gt; などに取り込む。取り込み終えたブランチを片付けるには、どれが取り込み済みかを見分ける必要がある。
+この記事では、取り込み済みのブランチを調べる git のコマンドが何を比べているかと、取り込み方によって答えが食い違う場面を、動く最小の例とその出力で示す。&lt;/p&gt;
+&lt;p&gt;以下はすべて git 2.56.1 で実測した。&lt;code&gt;GIT_CONFIG_GLOBAL=/dev/null&lt;/code&gt; で &lt;code&gt;~/.gitconfig&lt;/code&gt; を読ませず、コミットの日時を固定して実行している。&lt;/p&gt;
+&lt;h2 id=&#34;まず取り込み済みのブランチを調べる-git-の基本的な使い方&#34;&gt;まず、取り込み済みのブランチを調べる git の基本的な使い方&lt;/h2&gt;
+&lt;h3 id=&#34;git-branch---merged-で一覧しgit-branch--d-で消す&#34;&gt;&lt;code&gt;git branch --merged&lt;/code&gt; で一覧し、&lt;code&gt;git branch -d&lt;/code&gt; で消す&lt;/h3&gt;
+&lt;p&gt;&lt;code&gt;main&lt;/code&gt; から &lt;code&gt;feat&lt;/code&gt; を切って 1 つコミットし、&lt;code&gt;main&lt;/code&gt; に戻る。&lt;/p&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-sh&#34; data-lang=&#34;sh&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;git init -q -b main demo &lt;span class=&#34;o&#34;&gt;&amp;amp;&amp;amp;&lt;/span&gt; &lt;span class=&#34;nb&#34;&gt;cd&lt;/span&gt; demo
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;git commit -q --allow-empty -m init      &lt;span class=&#34;c1&#34;&gt;# ファイルの変更が無くても、コミットを作る&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;git switch -qc feat                      &lt;span class=&#34;c1&#34;&gt;# feat を作って移る&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;nb&#34;&gt;echo&lt;/span&gt; &lt;span class=&#34;m&#34;&gt;1&lt;/span&gt; &amp;gt; f.txt &lt;span class=&#34;o&#34;&gt;&amp;amp;&amp;amp;&lt;/span&gt; git add f.txt &lt;span class=&#34;o&#34;&gt;&amp;amp;&amp;amp;&lt;/span&gt; git commit -qm &lt;span class=&#34;s2&#34;&gt;&amp;#34;feat: f.txt&amp;#34;&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;git switch -q main&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-console&#34; data-lang=&#34;console&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; git branch --merged main
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;* main
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; git log --oneline main..feat
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;701686f feat: f.txt
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; git rev-list --count main..feat
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;1
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;p&gt;&lt;code&gt;git branch --merged main&lt;/code&gt; は、&lt;code&gt;main&lt;/code&gt; に取り込み済みのブランチを一覧する。取り込む前なので、&lt;code&gt;feat&lt;/code&gt; は出ない。取り込み先のブランチを base と呼ぶ。この記事では &lt;code&gt;main&lt;/code&gt;。
+checkout は、ブランチを選んで、その先頭のコミットのファイルを手元に並べる操作 (&lt;code&gt;git switch&lt;/code&gt; もこれを行う)。ファイルを並べたディレクトリを作業ツリーと呼ぶ。一覧の &lt;code&gt;*&lt;/code&gt; は、いま checkout しているブランチ。HEAD は、いま checkout しているブランチ (またはコミット) を指す名前。
+&lt;code&gt;main..feat&lt;/code&gt; は、&lt;code&gt;feat&lt;/code&gt; から辿れて &lt;code&gt;main&lt;/code&gt; から辿れないコミットの範囲。コミットは親のコミットを記録していて、ブランチの先頭から親を順に遡って着けることを「辿れる」と呼ぶ。&lt;code&gt;git rev-list --count&lt;/code&gt; は、その範囲のコミットの数を出す。&lt;code&gt;main~1&lt;/code&gt; や &lt;code&gt;HEAD~1&lt;/code&gt; は、そこから親を 1 つ遡ったコミットを表す。&lt;/p&gt;</description>
+    </item>
+    <item>
+      <title>git worktree はブランチを共有し HEAD を分ける</title>
+      <link>https://tro3373.github.io/posts/2026/2026-11-07-git-worktree-shared-and-separate/</link>
+      <pubDate>Sat, 07 Nov 2026 13:37:05 +0900</pubDate>
+      <guid>https://tro3373.github.io/posts/2026/2026-11-07-git-worktree-shared-and-separate/</guid>
+      <description>&lt;p&gt;&lt;code&gt;git worktree&lt;/code&gt; は、1 つの git の repo から、作業用のディレクトリを複数作るコマンド。作業中のファイルをそのままにして、別のブランチを別のディレクトリで開ける。
+この記事では、worktree の基本的な使い方と、worktree の間で何が共有され何が分かれるかを取り違えて陥る落とし穴を、動く最小の例とその出力で示す。&lt;/p&gt;
+&lt;p&gt;以下は git 2.56.0 / GNU bash 5.3.20 / Linux x86_64 で実測した (基本的な使い方の節で足した例は git 2.56.1)。出力の &lt;code&gt;&amp;lt;root&amp;gt;&lt;/code&gt; は再現に使った一時ディレクトリで、コマンドのパスは &lt;code&gt;&amp;lt;root&amp;gt;&lt;/code&gt; からの相対に縮めて書いた。&lt;/p&gt;
+&lt;h2 id=&#34;まずgit-worktree-の基本的な使い方&#34;&gt;まず、git worktree の基本的な使い方&lt;/h2&gt;
+&lt;h3 id=&#34;別のブランチを別のディレクトリで開く&#34;&gt;別のブランチを、別のディレクトリで開く&lt;/h3&gt;
+&lt;p&gt;コミットが 1 つある &lt;code&gt;repo&lt;/code&gt; で、&lt;code&gt;git worktree add &amp;lt;ディレクトリ&amp;gt; -b &amp;lt;新しいブランチ&amp;gt;&lt;/code&gt; を打つ。&lt;/p&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-console&#34; data-lang=&#34;console&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; git worktree add ../wt -b feat
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;Preparing worktree (new branch &amp;#39;feat&amp;#39;)
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;HEAD is now at 3cad35e init
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; git worktree list
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;&amp;lt;root&amp;gt;/repo 3cad35e [main]
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;&amp;lt;root&amp;gt;/wt   3cad35e [feat]
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; ls -A ../wt
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;.git
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;a.txt
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; git branch --show-current
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;main
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; git -C ../wt branch --show-current
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;feat
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;p&gt;&lt;code&gt;repo&lt;/code&gt; の隣に &lt;code&gt;wt&lt;/code&gt; ができ、新しいブランチ &lt;code&gt;feat&lt;/code&gt; が checkout された。&lt;code&gt;repo&lt;/code&gt; は &lt;code&gt;main&lt;/code&gt; のまま動かない。
+&lt;code&gt;git clone&lt;/code&gt; や &lt;code&gt;git init&lt;/code&gt; で最初からある方を本体 (main worktree)、&lt;code&gt;git worktree add&lt;/code&gt; で足した方を linked worktree と呼ぶ。この記事で単に worktree と書くときは、足した方を指す。
+&lt;code&gt;git -C &amp;lt;dir&amp;gt;&lt;/code&gt; は、&lt;code&gt;&amp;lt;dir&amp;gt;&lt;/code&gt; に移ってから git を打つのと同じ。既にあるブランチを開くときは、&lt;code&gt;-b&lt;/code&gt; を付けずに &lt;code&gt;git worktree add ../wt &amp;lt;ブランチ&amp;gt;&lt;/code&gt; と書く。&lt;/p&gt;</description>
+    </item>
+    <item>
+      <title>rebase 後の merge-base は分岐点を返さない</title>
+      <link>https://tro3373.github.io/posts/2026/2026-09-29-git-rebase-fork-point-pitfalls/</link>
+      <pubDate>Tue, 29 Sep 2026 13:34:34 +0900</pubDate>
+      <guid>https://tro3373.github.io/posts/2026/2026-09-29-git-rebase-fork-point-pitfalls/</guid>
+      <description>&lt;p&gt;&lt;code&gt;git rebase&lt;/code&gt; は、ブランチで積んだコミットを、別のブランチの先頭に載せ直すコマンド。作業中のブランチに、その間に進んだ &lt;code&gt;main&lt;/code&gt; の変更を取り込むときなどに使う。
+この記事では、rebase の基本的な使い方と、rebase の後や競合したときに結果を読み違えやすい箇所を、動く最小の例とその出力で示す。&lt;/p&gt;
+&lt;p&gt;基本的な使い方の節は git 2.56.1 で、落とし穴の節はすべて git 2.55.0 で実測した。&lt;code&gt;pull.rebase&lt;/code&gt; や &lt;code&gt;rerere.enabled&lt;/code&gt; などの利用者設定で結果が変わるので、&lt;code&gt;GIT_CONFIG_GLOBAL=/dev/null&lt;/code&gt; で &lt;code&gt;~/.gitconfig&lt;/code&gt; を読ませずに実行している。&lt;/p&gt;
+&lt;h2 id=&#34;まずgit-rebase-の基本的な使い方&#34;&gt;まず、git rebase の基本的な使い方&lt;/h2&gt;
+&lt;h3 id=&#34;ブランチを-main-の先頭に載せ直す&#34;&gt;ブランチを main の先頭に載せ直す&lt;/h3&gt;
+&lt;p&gt;&lt;code&gt;main&lt;/code&gt; から &lt;code&gt;feat&lt;/code&gt; を切ってコミットし、その間に &lt;code&gt;main&lt;/code&gt; も進んだ状態を作る。&lt;/p&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-sh&#34; data-lang=&#34;sh&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;git init -q -b main demo &lt;span class=&#34;o&#34;&gt;&amp;amp;&amp;amp;&lt;/span&gt; &lt;span class=&#34;nb&#34;&gt;cd&lt;/span&gt; demo
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;nb&#34;&gt;echo&lt;/span&gt; a &amp;gt; a.txt &lt;span class=&#34;o&#34;&gt;&amp;amp;&amp;amp;&lt;/span&gt; git add a.txt &lt;span class=&#34;o&#34;&gt;&amp;amp;&amp;amp;&lt;/span&gt; git commit -qm &lt;span class=&#34;s2&#34;&gt;&amp;#34;init&amp;#34;&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;git switch -qc feat      &lt;span class=&#34;c1&#34;&gt;# feat を作って移る&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;nb&#34;&gt;echo&lt;/span&gt; f &amp;gt; f.txt &lt;span class=&#34;o&#34;&gt;&amp;amp;&amp;amp;&lt;/span&gt; git add f.txt &lt;span class=&#34;o&#34;&gt;&amp;amp;&amp;amp;&lt;/span&gt; git commit -qm &lt;span class=&#34;s2&#34;&gt;&amp;#34;feat: f.txt&amp;#34;&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;git switch -q main
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;nb&#34;&gt;echo&lt;/span&gt; m &amp;gt; m.txt &lt;span class=&#34;o&#34;&gt;&amp;amp;&amp;amp;&lt;/span&gt; git add m.txt &lt;span class=&#34;o&#34;&gt;&amp;amp;&amp;amp;&lt;/span&gt; git commit -qm &lt;span class=&#34;s2&#34;&gt;&amp;#34;main: m.txt&amp;#34;&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;git switch -q feat&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-console&#34; data-lang=&#34;console&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; git log --oneline --graph main feat
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;* 2e012ef main: m.txt
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;| * 4e2ef43 feat: f.txt
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;|/  
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;* 3cad35e init
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; git merge-base main HEAD
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;3cad35ef96ff9662d2b145ec47beeb64337aeb79
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;p&gt;&lt;code&gt;git log --graph&lt;/code&gt; は、コミットとその親のつながりを線で出す。このつながりをコミットグラフと呼ぶ。
+HEAD は、いま checkout しているコミットを指す名前で、ここでは &lt;code&gt;feat&lt;/code&gt; の先頭。&lt;code&gt;HEAD~1&lt;/code&gt; や &lt;code&gt;main~2&lt;/code&gt; は、そこから 1 つ前、2 つ前のコミットを表す。
+&lt;code&gt;feat&lt;/code&gt; と &lt;code&gt;main&lt;/code&gt; は &lt;code&gt;init&lt;/code&gt; のコミットで分かれている。この分かれた位置を分岐点と呼ぶ。&lt;code&gt;git merge-base A B&lt;/code&gt; は、A と B の両方から親を辿って着く、最も新しい共通のコミットを返す。rebase の前なら、それが分岐点になる。&lt;/p&gt;</description>
+    </item>
+    <item>
+      <title>git logの「..」と「...」の違い</title>
+      <link>https://tro3373.github.io/posts/2025/2025-11-22-git-log-compare-main-develop-branches-with-dots-and-ellipsis/</link>
+      <pubDate>Sat, 22 Nov 2025 10:05:34 +0900</pubDate>
+      <guid>https://tro3373.github.io/posts/2025/2025-11-22-git-log-compare-main-develop-branches-with-dots-and-ellipsis/</guid>
+      <description>&lt;h2 id=&#34;結論は片方は両方の差分&#34;&gt;結論：「..」は片方、「&amp;hellip;」は両方の差分&lt;/h2&gt;
+&lt;p&gt;&lt;strong&gt;&lt;code&gt;git log&lt;/code&gt;の&lt;code&gt;..&lt;/code&gt;（ドット2つ）と&lt;code&gt;...&lt;/code&gt;（ドット3つ）は、ブランチ間のコミット比較方法が異なる。&lt;/strong&gt;&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;&lt;code&gt;..&lt;/code&gt;（2ドット）&lt;/strong&gt;: 一方のブランチにのみ存在するコミット&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;&lt;code&gt;...&lt;/code&gt;（3ドット）&lt;/strong&gt;: 両方のブランチで異なるコミット全て&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&#34;使い分け&#34;&gt;使い分け&lt;/h2&gt;
+&lt;h3 id=&#34;2ドット--未マージのコミットを確認&#34;&gt;&lt;code&gt;..&lt;/code&gt;（2ドット）- 未マージのコミットを確認&lt;/h3&gt;
+&lt;p&gt;&lt;strong&gt;developにあってmainにないコミット（未マージ分のみ）&lt;/strong&gt;&lt;/p&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-bash&#34; data-lang=&#34;bash&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;git log origin/main..origin/develop&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;p&gt;&lt;strong&gt;用途：&lt;/strong&gt;&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;PR前の差分確認&lt;/li&gt;
+&lt;li&gt;マージ漏れチェック&lt;/li&gt;
+&lt;li&gt;リリース対象の確認&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;&lt;strong&gt;結果：&lt;/strong&gt;
+developにしかないコミットのみ表示（mainには既にあるコミットは除外）&lt;/p&gt;
+&lt;h3 id=&#34;3ドット--分岐後の全差分&#34;&gt;&lt;code&gt;...&lt;/code&gt;（3ドット）- 分岐後の全差分&lt;/h3&gt;
+&lt;p&gt;&lt;strong&gt;mainとdevelopの差分（どちらか一方にしかないコミット全て）&lt;/strong&gt;&lt;/p&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-bash&#34; data-lang=&#34;bash&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;git log origin/main...origin/develop&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;p&gt;&lt;strong&gt;用途：&lt;/strong&gt;&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;ブランチの分岐点以降の変更全体を確認&lt;/li&gt;
+&lt;li&gt;両ブランチの独立した開発内容を比較&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;&lt;strong&gt;結果：&lt;/strong&gt;
+mainにのみあるコミット + developにのみあるコミット&lt;/p&gt;
+&lt;h2 id=&#34;視覚的に確認&#34;&gt;視覚的に確認&lt;/h2&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-bash&#34; data-lang=&#34;bash&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;c1&#34;&gt;# グラフで分岐を表示&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;git log --oneline --graph origin/main...origin/develop&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;p&gt;&lt;strong&gt;&lt;code&gt;--graph&lt;/code&gt;オプション:&lt;/strong&gt;&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;コミットの分岐・マージをビジュアル化&lt;/li&gt;
+&lt;li&gt;どちらのブランチに属するか一目で分かる&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h2 id=&#34;具体例&#34;&gt;具体例&lt;/h2&gt;
+&lt;h3 id=&#34;状況&#34;&gt;状況&lt;/h3&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-fallback&#34; data-lang=&#34;fallback&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;main:    A - B - C - D
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;              \
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;develop:       E - F - G&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;h3 id=&#34;2ドットの結果&#34;&gt;&lt;code&gt;..&lt;/code&gt;（2ドット）の結果&lt;/h3&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-bash&#34; data-lang=&#34;bash&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;git log main..develop
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;c1&#34;&gt;# 結果: E, F, G（developにのみ存在）&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;git log develop..main
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;c1&#34;&gt;# 結果: C, D（mainにのみ存在）&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;h3 id=&#34;3ドットの結果&#34;&gt;&lt;code&gt;...&lt;/code&gt;（3ドット）の結果&lt;/h3&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-bash&#34; data-lang=&#34;bash&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;git log main...develop
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;c1&#34;&gt;# 結果: C, D, E, F, G（両方の差分）&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;h2 id=&#34;よくある用途&#34;&gt;よくある用途&lt;/h2&gt;
+&lt;h3 id=&#34;pr作成前のコミット確認&#34;&gt;PR作成前のコミット確認&lt;/h3&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-bash&#34; data-lang=&#34;bash&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;c1&#34;&gt;# featureブランチにあってmainにないコミット&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;git log main..feature&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;h3 id=&#34;リリース対象の確認&#34;&gt;リリース対象の確認&lt;/h3&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-bash&#34; data-lang=&#34;bash&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;c1&#34;&gt;# developにあってmainにない（次のリリース内容）&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;git log origin/main..origin/develop --oneline&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;h3 id=&#34;両ブランチの独立した変更を比較&#34;&gt;両ブランチの独立した変更を比較&lt;/h3&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-bash&#34; data-lang=&#34;bash&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;c1&#34;&gt;# mainとdevelopで独立して開発された内容を全て表示&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;git log origin/main...origin/develop --oneline --graph&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;h2 id=&#34;まとめ&#34;&gt;まとめ&lt;/h2&gt;
+&lt;table&gt;
+	&lt;thead&gt;
+			&lt;tr&gt;
+					&lt;th&gt;記法&lt;/th&gt;
+					&lt;th&gt;意味&lt;/th&gt;
+					&lt;th&gt;用途&lt;/th&gt;
+			&lt;/tr&gt;
+	&lt;/thead&gt;
+	&lt;tbody&gt;
+			&lt;tr&gt;
+					&lt;td&gt;&lt;strong&gt;&lt;code&gt;A..B&lt;/code&gt;&lt;/strong&gt;&lt;/td&gt;
+					&lt;td&gt;Bにあって&lt;br&gt;Aにないコミット&lt;/td&gt;
+					&lt;td&gt;未マージ確認&lt;br&gt;PR差分確認&lt;/td&gt;
+			&lt;/tr&gt;
+			&lt;tr&gt;
+					&lt;td&gt;&lt;strong&gt;&lt;code&gt;A...B&lt;/code&gt;&lt;/strong&gt;&lt;/td&gt;
+					&lt;td&gt;AとBで&lt;br&gt;異なる全コミット&lt;/td&gt;
+					&lt;td&gt;分岐後の全変更&lt;br&gt;両ブランチ比較&lt;/td&gt;
+			&lt;/tr&gt;
+	&lt;/tbody&gt;
+&lt;/table&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;strong&gt;&lt;code&gt;..&lt;/code&gt;（2ドット）&lt;/strong&gt;: 片方にしかないコミット（未マージ確認）&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;&lt;code&gt;...&lt;/code&gt;（3ドット）&lt;/strong&gt;: 両方で異なるコミット全て（分岐後の全変更）&lt;/li&gt;
+&lt;li&gt;&lt;strong&gt;&lt;code&gt;--graph&lt;/code&gt;&lt;/strong&gt;: 視覚的に分岐を確認&lt;/li&gt;
+&lt;/ul&gt;</description>
+    </item>
+    <item>
+      <title>Gitコマンドあれこれ</title>
+      <link>https://tro3373.github.io/posts/2015/2015-07-18-git-komando/</link>
+      <pubDate>Sat, 18 Jul 2015 00:00:00 +0000</pubDate>
+      <guid>https://tro3373.github.io/posts/2015/2015-07-18-git-komando/</guid>
+      <description>&lt;h2 id=&#34;コミットユーザ名を設定する&#34;&gt;コミットユーザ名を設定する&lt;/h2&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-sh&#34; data-lang=&#34;sh&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;git config --global user.name &lt;span class=&#34;o&#34;&gt;[&lt;/span&gt;UserName&lt;span class=&#34;o&#34;&gt;]&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;h2 id=&#34;コミットユーザ名を設定する-1&#34;&gt;コミットユーザ名を設定する&lt;/h2&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-sh&#34; data-lang=&#34;sh&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;git config --global user.email &lt;span class=&#34;o&#34;&gt;[&lt;/span&gt;Email&lt;span class=&#34;o&#34;&gt;]&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;h2 id=&#34;コミット時等に使用するエディタを設定する&#34;&gt;コミット時等に使用するエディタを設定する&lt;/h2&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-sh&#34; data-lang=&#34;sh&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;c1&#34;&gt;# vim(Linux,mac)&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;git config --global core.editor &lt;span class=&#34;s2&#34;&gt;&amp;#34;vim -c &amp;#39;set fenc=utf-8&amp;#39;&amp;#34;&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;c1&#34;&gt;# Sublime(Liux,mac)&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;c1&#34;&gt;# subl コマンドが登録できていない場合は以下も実行(mac)&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;c1&#34;&gt;# &amp;#34;/Applications/Sublime Text.app/Contents/SharedSupport/bin/subl&amp;#34; &amp;#34;/usr/local/bin/subl&amp;#34;&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;git config --global core.editor &lt;span class=&#34;s2&#34;&gt;&amp;#34;subl -w&amp;#34;&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;c1&#34;&gt;# Sublime(windows)&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;git config --global core.editor &lt;span class=&#34;s2&#34;&gt;&amp;#34;&amp;#39;C:/Program Files/Sublime Text 3/sublime_text.exe&amp;#39; -w&amp;#34;&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;h2 id=&#34;git-の標準出力をカラーリングする&#34;&gt;git の標準出力をカラーリングする&lt;/h2&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-sh&#34; data-lang=&#34;sh&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;git config --global color.ui auto&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;h2 id=&#34;git-push-時の宛先省略時のデフォルト動作設定&#34;&gt;git push 時の宛先省略時のデフォルト動作設定&lt;/h2&gt;
+&lt;p&gt;simple: カレントブランチに追跡ブランチが設定されている、&lt;br&gt;
+かつローカルとリモートのブランチ名が同じである場合に、追跡ブランチに対して push する。&lt;/p&gt;</description>
+    </item>
+  </channel>
+</rss>

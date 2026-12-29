@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>errexit on tac lifelog</title>
+    <link>https://tro3373.github.io/tags/errexit/</link>
+    <description>Recent content in errexit on tac lifelog</description>
+    <image>
+      <title>tac lifelog</title>
+      <url>https://tro3373.github.io/favicon.png</url>
+      <link>https://tro3373.github.io/favicon.png</link>
+    </image>
+    <generator>Hugo</generator>
+    <language>ja</language>
+    <lastBuildDate>Fri, 18 Dec 2026 09:01:56 +0900</lastBuildDate>
+    <atom:link href="https://tro3373.github.io/tags/errexit/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>bash の set -e は失敗を報告せずに止まる</title>
+      <link>https://tro3373.github.io/posts/2026/2026-09-28-bash-set-e-errexit-pitfalls/</link>
+      <pubDate>Mon, 28 Sep 2026 09:56:02 +0900</pubDate>
+      <guid>https://tro3373.github.io/posts/2026/2026-09-28-bash-set-e-errexit-pitfalls/</guid>
+      <description>&lt;p&gt;bash は、コマンドを書いた順に実行するシェル。&lt;code&gt;set -e&lt;/code&gt; は、コマンドが失敗したところでスクリプトを止める bash の設定で、スクリプトの先頭によく書かれる。
+止まるときに理由は出ず、止まらずに先へ進む書き方も多い。この記事では、思わぬ行で止まる例と、失敗が素通りする例を、最小のコードとその出力で示す。&lt;/p&gt;
+&lt;p&gt;落とし穴の節のコードはすべて GNU bash 5.3.15 で、基本的な使い方の節のコードは GNU bash 5.3.20 で実測した。&lt;/p&gt;
+&lt;h2 id=&#34;まずbash-の-set--e-の基本的な使い方&#34;&gt;まず、bash の set -e の基本的な使い方&lt;/h2&gt;
+&lt;h3 id=&#34;終了コードと-set--e&#34;&gt;終了コードと &lt;code&gt;set -e&lt;/code&gt;&lt;/h3&gt;
+&lt;p&gt;bash は、コマンドが失敗しても次の行へ進む。&lt;/p&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-bash&#34; data-lang=&#34;bash&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;c1&#34;&gt;# copy.sh&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;cp missing.txt out.txt
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;nb&#34;&gt;echo&lt;/span&gt; &lt;span class=&#34;s2&#34;&gt;&amp;#34;コピー完了&amp;#34;&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-console&#34; data-lang=&#34;console&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; bash copy.sh&lt;span class=&#34;p&#34;&gt;;&lt;/span&gt; &lt;span class=&#34;nb&#34;&gt;echo&lt;/span&gt; &lt;span class=&#34;s2&#34;&gt;&amp;#34;rc=&lt;/span&gt;&lt;span class=&#34;nv&#34;&gt;$?&lt;/span&gt;&lt;span class=&#34;s2&#34;&gt;&amp;#34;&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;cp: cannot stat &amp;#39;missing.txt&amp;#39;: No such file or directory
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;コピー完了
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;rc=0
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;p&gt;コマンドは終わるときに 0-255 の数値を返す。これを終了コード (終了状態、exit status) と呼び、0 が成功、0 以外 (非 0) が失敗を表す。
+&lt;code&gt;$?&lt;/code&gt; は直前のコマンドの終了コードで、この記事の例では &lt;code&gt;rc=&lt;/code&gt; の後ろに出す。スクリプトの終了コードは、最後に実行したコマンドのものになる。上の例では、&lt;code&gt;cp&lt;/code&gt; が失敗しても、最後の &lt;code&gt;echo&lt;/code&gt; が成功したので 0 になった。&lt;/p&gt;</description>
+    </item>
+  </channel>
+</rss>

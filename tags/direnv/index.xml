@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>direnv on tac lifelog</title>
+    <link>https://tro3373.github.io/tags/direnv/</link>
+    <description>Recent content in direnv on tac lifelog</description>
+    <image>
+      <title>tac lifelog</title>
+      <url>https://tro3373.github.io/favicon.png</url>
+      <link>https://tro3373.github.io/favicon.png</link>
+    </image>
+    <generator>Hugo</generator>
+    <language>ja</language>
+    <lastBuildDate>Fri, 18 Dec 2026 09:01:56 +0900</lastBuildDate>
+    <atom:link href="https://tro3373.github.io/tags/direnv/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>direnv の値は cron や bash -c には入らない</title>
+      <link>https://tro3373.github.io/posts/2026/2026-11-27-direnv-env-load-paths-exit-zero/</link>
+      <pubDate>Fri, 27 Nov 2026 13:38:48 +0900</pubDate>
+      <guid>https://tro3373.github.io/posts/2026/2026-11-27-direnv-env-load-paths-exit-zero/</guid>
+      <description>&lt;p&gt;direnv は、ディレクトリごとに環境変数を切り替えるツール。ディレクトリに &lt;code&gt;.envrc&lt;/code&gt; というファイルを置くと、その下で作業する間だけ、そこに書いた環境変数が入る。
+値が入らない場面と、読み込みに失敗してもエラーで止まらない場面がある。この記事では、そうした落とし穴を、動く最小の例とその出力で示す。&lt;/p&gt;
+&lt;p&gt;以下は direnv 2.38.2 / zsh 5.9.2 / GNU bash 5.3.20 / Linux x86_64 で確かめた。&lt;/p&gt;
+&lt;h2 id=&#34;まずdirenv-の基本的な使い方&#34;&gt;まず、direnv の基本的な使い方&lt;/h2&gt;
+&lt;h3 id=&#34;例を試す準備&#34;&gt;例を試す準備&lt;/h3&gt;
+&lt;p&gt;コードは、どれも次の 2 行で作った一時ディレクトリで、上から順に実行した。
+&lt;code&gt;XDG_CONFIG_HOME&lt;/code&gt; と &lt;code&gt;XDG_DATA_HOME&lt;/code&gt; を一時ディレクトリに向けて、手元の direnv の設定と許可の記録を使わないようにしている (既定はそれぞれ &lt;code&gt;~/.config&lt;/code&gt; と &lt;code&gt;~/.local/share&lt;/code&gt;)。
+出力に出る一時ディレクトリのパスは &lt;code&gt;&amp;lt;tmp&amp;gt;&lt;/code&gt; と書く。&lt;/p&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-sh&#34; data-lang=&#34;sh&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;nb&#34;&gt;cd&lt;/span&gt; &lt;span class=&#34;s2&#34;&gt;&amp;#34;&lt;/span&gt;&lt;span class=&#34;k&#34;&gt;$(&lt;/span&gt;mktemp -d&lt;span class=&#34;k&#34;&gt;)&lt;/span&gt;&lt;span class=&#34;s2&#34;&gt;&amp;#34;&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;nb&#34;&gt;export&lt;/span&gt; &lt;span class=&#34;nv&#34;&gt;XDG_CONFIG_HOME&lt;/span&gt;&lt;span class=&#34;o&#34;&gt;=&lt;/span&gt;&lt;span class=&#34;nv&#34;&gt;$PWD&lt;/span&gt;/config &lt;span class=&#34;nv&#34;&gt;XDG_DATA_HOME&lt;/span&gt;&lt;span class=&#34;o&#34;&gt;=&lt;/span&gt;&lt;span class=&#34;nv&#34;&gt;$PWD&lt;/span&gt;/data&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;h3 id=&#34;envrc-を書いて許可する&#34;&gt;&lt;code&gt;.envrc&lt;/code&gt; を書いて許可する&lt;/h3&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-sh&#34; data-lang=&#34;sh&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;mkdir demo &lt;span class=&#34;o&#34;&gt;&amp;amp;&amp;amp;&lt;/span&gt; &lt;span class=&#34;nb&#34;&gt;echo&lt;/span&gt; &lt;span class=&#34;s1&#34;&gt;&amp;#39;export FOO=1&amp;#39;&lt;/span&gt; &amp;gt; demo/.envrc
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;direnv &lt;span class=&#34;nb&#34;&gt;exec&lt;/span&gt; demo sh -c &lt;span class=&#34;s1&#34;&gt;&amp;#39;echo &amp;#34;FOO=$FOO&amp;#34;&amp;#39;&lt;/span&gt;    &lt;span class=&#34;c1&#34;&gt;# まだ許可していない&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;direnv allow demo
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;direnv &lt;span class=&#34;nb&#34;&gt;exec&lt;/span&gt; demo sh -c &lt;span class=&#34;s1&#34;&gt;&amp;#39;echo &amp;#34;FOO=$FOO&amp;#34;&amp;#39;&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-text&#34; data-lang=&#34;text&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;direnv: error &amp;lt;tmp&amp;gt;/demo/.envrc is blocked. Run `direnv allow` to approve its content
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;direnv: loading &amp;lt;tmp&amp;gt;/demo/.envrc
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;FOO=1&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;code&gt;.envrc&lt;/code&gt; には、&lt;code&gt;export FOO=1&lt;/code&gt; のような行を書く。bash のスクリプトとして評価される&lt;/li&gt;
+&lt;li&gt;新しい &lt;code&gt;.envrc&lt;/code&gt; と書き換えた &lt;code&gt;.envrc&lt;/code&gt; は、&lt;code&gt;direnv allow &amp;lt;ディレクトリ&amp;gt;&lt;/code&gt; で許可するまで評価されない。許可が無いと &lt;code&gt;is blocked&lt;/code&gt; のエラーになる。他人の repo に入っただけで、そこの &lt;code&gt;.envrc&lt;/code&gt; に書かれたコマンドが走らないようにするため&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;direnv exec &amp;lt;DIR&amp;gt; &amp;lt;コマンド&amp;gt;&lt;/code&gt; は、DIR の &lt;code&gt;.envrc&lt;/code&gt; を評価し、その環境でコマンドを起動する。&lt;code&gt;sh -c &#39;&amp;lt;文字列&amp;gt;&#39;&lt;/code&gt; は、文字列をシェルのコマンドとして実行する&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;&lt;code&gt;direnv:&lt;/code&gt; で始まる行は direnv のログで、stderr に出る。&lt;/p&gt;</description>
+    </item>
+    <item>
+      <title>.sops.yaml は既存ファイルの受け取り手を変えない</title>
+      <link>https://tro3373.github.io/posts/2026/2026-10-06-sops-age-where-secrets-remain/</link>
+      <pubDate>Tue, 06 Oct 2026 13:38:45 +0900</pubDate>
+      <guid>https://tro3373.github.io/posts/2026/2026-10-06-sops-age-where-secrets-remain/</guid>
+      <description>&lt;p&gt;sops は、設定ファイルの中のパスワードやトークンを暗号化し、ファイルごと git に入れられるようにするコマンド。暗号化と復号に使う鍵は、age などの別の道具で作る。
+この記事では、暗号化したファイルを誰が開けるかがいつ決まるのかと、復号した値がどこに残るのかを示す。&lt;/p&gt;
+&lt;p&gt;以下は sops 3.13.3 / age v1.3.2 / direnv 2.37.1 で確かめた。
+ソースの参照先は &lt;code&gt;github.com/getsops/sops/v3@v3.13.3&lt;/code&gt;。&lt;/p&gt;
+&lt;h2 id=&#34;まずsops-と-age-の基本的な使い方&#34;&gt;まず、sops と age の基本的な使い方&lt;/h2&gt;
+&lt;h3 id=&#34;鍵を作って暗号化する&#34;&gt;鍵を作って暗号化する&lt;/h3&gt;
+&lt;p&gt;age は、ファイルを暗号化する小さなコマンド。&lt;code&gt;age-keygen&lt;/code&gt; で、公開鍵と秘密鍵の組を作る。公開鍵で暗号化したものは、対になる秘密鍵でだけ復号できる。&lt;/p&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-console&#34; data-lang=&#34;console&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; age-keygen -o key.txt
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;Public key: age1...
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; age-keygen -y key.txt
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;age1...
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;p&gt;&lt;code&gt;key.txt&lt;/code&gt; に秘密鍵が入る。&lt;code&gt;-y&lt;/code&gt; は、秘密鍵のファイルから公開鍵 (&lt;code&gt;age1&lt;/code&gt; で始まる文字列) を出すオプション。
+次に、&lt;code&gt;名前=値&lt;/code&gt; を 1 行ずつ書く形式 (dotenv) のファイルを、sops で暗号化する。&lt;/p&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-console&#34; data-lang=&#34;console&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; &lt;span class=&#34;nb&#34;&gt;printf&lt;/span&gt; &lt;span class=&#34;s1&#34;&gt;&amp;#39;PASSWORD=hunter2\n&amp;#39;&lt;/span&gt; &amp;gt; app.enc.env
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; sops encrypt -a &lt;span class=&#34;s2&#34;&gt;&amp;#34;&lt;/span&gt;&lt;span class=&#34;k&#34;&gt;$(&lt;/span&gt;age-keygen -y key.txt&lt;span class=&#34;k&#34;&gt;)&lt;/span&gt;&lt;span class=&#34;s2&#34;&gt;&amp;#34;&lt;/span&gt; -i app.enc.env
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; cat app.enc.env
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;PASSWORD=ENC[AES256_GCM,data:...,iv:...,tag:...,type:str]
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;sops_age__list_0__map_enc=-----BEGIN AGE ENCRYPTED FILE-----...
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;sops_age__list_0__map_recipient=age1...
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;...
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;code&gt;-a&lt;/code&gt;: 暗号化に使う age の公開鍵。この鍵の持ち主が、ファイルを開ける人になる。開ける人を受け取り手 (recipient) と呼ぶ&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;-i&lt;/code&gt;: 結果を画面に出さずに、元のファイルを書き換える&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;値だけが &lt;code&gt;ENC[...]&lt;/code&gt; に変わり、キー名の &lt;code&gt;PASSWORD&lt;/code&gt; は読めるまま残る。&lt;code&gt;sops_&lt;/code&gt; で始まる行は、sops が復号に使う情報 (メタデータ)。YAML や JSON では、&lt;code&gt;sops&lt;/code&gt; というキーの下にまとまる。&lt;/p&gt;</description>
+    </item>
+  </channel>
+</rss>

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>cobra on tac lifelog</title>
+    <link>https://tro3373.github.io/tags/cobra/</link>
+    <description>Recent content in cobra on tac lifelog</description>
+    <image>
+      <title>tac lifelog</title>
+      <url>https://tro3373.github.io/favicon.png</url>
+      <link>https://tro3373.github.io/favicon.png</link>
+    </image>
+    <generator>Hugo</generator>
+    <language>ja</language>
+    <lastBuildDate>Fri, 18 Dec 2026 13:49:46 +0900</lastBuildDate>
+    <atom:link href="https://tro3373.github.io/tags/cobra/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>zsh は #compdef の無いファイルを補完に使わない</title>
+      <link>https://tro3373.github.io/posts/2026/2026-12-18-zsh-completion-compdef-loading/</link>
+      <pubDate>Fri, 18 Dec 2026 13:49:46 +0900</pubDate>
+      <guid>https://tro3373.github.io/posts/2026/2026-12-18-zsh-completion-compdef-loading/</guid>
+      <description>&lt;p&gt;zsh で TAB を押すと、打ちかけの語の続きを、そのコマンド用の補完関数が出す候補で埋める。補完関数は、ファイルにして fpath に置くか、&lt;code&gt;source&lt;/code&gt; して &lt;code&gt;compdef&lt;/code&gt; でコマンドに結び付けると使われる。
+この記事では、補完関数がコマンドに結び付く仕組みと、自作の補完関数や &lt;code&gt;&amp;lt;tool&amp;gt; completion zsh&lt;/code&gt; の出力を読み込むときに、補完が効かない・古いままになる落とし穴を示す。&lt;/p&gt;
+&lt;p&gt;以下は zsh 5.9.2 / GNU bash 5.3.20 / cobra v1.3.0・v1.10.2 / gh 2.104.0 / uv 0.13.9 / mise 2026.10.17 / terraform 1.14.3 / Linux x86_64 で実測した。&lt;/p&gt;
+&lt;h2 id=&#34;まずzsh-の補完の基本的な使い方&#34;&gt;まず、zsh の補完の基本的な使い方&lt;/h2&gt;
+&lt;p&gt;&lt;img alt=&#34;補完関数は、fpath に置いて compinit に 1 行目の #compdef を読ませるか、source して compdef を呼ぶと、コマンドに結び付く&#34; loading=&#34;lazy&#34; src=&#34;https://tro3373.github.io/posts/2026/2026-12-18-zsh-completion-compdef-loading/fig-routes.webp&#34;&gt;&lt;/p&gt;
+&lt;h3 id=&#34;補完関数を-fpath-に置く&#34;&gt;補完関数を fpath に置く&lt;/h3&gt;
+&lt;p&gt;補完関数は、候補を出す zsh の関数。名前は &lt;code&gt;_&lt;/code&gt; とコマンド名をつなげるのが慣習。次の &lt;code&gt;_mycmd&lt;/code&gt; は、&lt;code&gt;mycmd&lt;/code&gt; の引数の候補として &lt;code&gt;show&lt;/code&gt; と &lt;code&gt;shell&lt;/code&gt; を出す。&lt;/p&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    &lt;span class=&#34;codeblock--name&#34;&gt;fn/_mycmd&lt;/span&gt;
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-zsh&#34; data-lang=&#34;zsh&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;c1&#34;&gt;#compdef mycmd&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;compadd show shell&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;code&gt;compadd &amp;lt;候補&amp;gt;...&lt;/code&gt;: 補完の候補を足す zsh の組み込みコマンド&lt;/li&gt;
+&lt;li&gt;1 行目の &lt;code&gt;#compdef mycmd&lt;/code&gt;: このファイルが &lt;code&gt;mycmd&lt;/code&gt; の補完関数だという印 (タグ)。&lt;code&gt;#&lt;/code&gt; で始まるので、関数として実行するときはコメントとして読み飛ばされる&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;このファイルを置いたディレクトリ &lt;code&gt;fn&lt;/code&gt; を fpath に足し、compinit を呼ぶ。普段は &lt;code&gt;~/.zshrc&lt;/code&gt; に書く。&lt;/p&gt;</description>
+    </item>
+  </channel>
+</rss>

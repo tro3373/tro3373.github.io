@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>jq on tac lifelog</title>
+    <link>https://tro3373.github.io/tags/jq/</link>
+    <description>Recent content in jq on tac lifelog</description>
+    <image>
+      <title>tac lifelog</title>
+      <url>https://tro3373.github.io/favicon.png</url>
+      <link>https://tro3373.github.io/favicon.png</link>
+    </image>
+    <generator>Hugo</generator>
+    <language>ja</language>
+    <lastBuildDate>Thu, 17 Dec 2026 21:37:52 +0900</lastBuildDate>
+    <atom:link href="https://tro3373.github.io/tags/jq/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>jq は壊れた JSON の手前の値を出してから失敗する</title>
+      <link>https://tro3373.github.io/posts/2026/2026-11-09-jq-input-truthiness-shell-boundary/</link>
+      <pubDate>Mon, 09 Nov 2026 13:36:09 +0900</pubDate>
+      <guid>https://tro3373.github.io/posts/2026/2026-11-09-jq-input-truthiness-shell-boundary/</guid>
+      <description>&lt;p&gt;jq は、JSON を読み、取り出しや加工をして出力するコマンド。API の応答やコマンドの JSON 出力から、シェルスクリプトで要る値だけを取り出すのによく使う。
+jq には、入力が壊れていても途中まで値を出す、条件が思った側に倒れない、シェルとの受け渡しで値が変わる、といった間違えやすい挙動がある。この記事では、それを最小の JSON とその出力で示す。&lt;/p&gt;
+&lt;p&gt;コードと出力は jq 1.8.2 / GNU bash 5.3.20 / Linux x86_64 で実測した。出力の &lt;code&gt;rc=&lt;/code&gt; は &lt;code&gt;echo &amp;quot;rc=$?&amp;quot;&lt;/code&gt; で出した終了コードで、stderr のエラー文が stdout より先に並ぶのは、パイプへの stdout がバッファされ、終了時に書かれるためである。&lt;/p&gt;
+&lt;h2 id=&#34;まずjq-の基本的な使い方&#34;&gt;まず、jq の基本的な使い方&lt;/h2&gt;
+&lt;h3 id=&#34;値を取り出す&#34;&gt;値を取り出す&lt;/h3&gt;
+&lt;p&gt;&lt;code&gt;jq &#39;&amp;lt;式&amp;gt;&#39; &amp;lt;ファイル&amp;gt;&lt;/code&gt; の形で使う。ファイルを書かなければ stdin を読む。&lt;/p&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-console&#34; data-lang=&#34;console&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; &lt;span class=&#34;nb&#34;&gt;echo&lt;/span&gt; &lt;span class=&#34;s1&#34;&gt;&amp;#39;{&amp;#34;name&amp;#34;:&amp;#34;alice&amp;#34;,&amp;#34;age&amp;#34;:30,&amp;#34;tags&amp;#34;:[&amp;#34;admin&amp;#34;,&amp;#34;dev&amp;#34;],&amp;#34;address&amp;#34;:{&amp;#34;city&amp;#34;:&amp;#34;Tokyo&amp;#34;}}&amp;#39;&lt;/span&gt; &amp;gt; user.json
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; jq .name user.json
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;&amp;#34;alice&amp;#34;
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; jq .address.city user.json
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;&amp;#34;Tokyo&amp;#34;
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; jq &lt;span class=&#34;s1&#34;&gt;&amp;#39;.tags[0]&amp;#39;&lt;/span&gt; user.json
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;&amp;#34;admin&amp;#34;
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; jq .email user.json
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;null
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;p&gt;jq に渡す &lt;code&gt;.name&lt;/code&gt; のような式をフィルタと呼ぶ。フィルタは、値を 1 つ受け取り、結果を出す。&lt;code&gt;.&lt;/code&gt; は受け取った値そのもの、&lt;code&gt;.name&lt;/code&gt; はその &lt;code&gt;name&lt;/code&gt; の値を指す。
+無い項目を読むと、エラーでなく &lt;code&gt;null&lt;/code&gt; になる。&lt;/p&gt;</description>
+    </item>
+  </channel>
+</rss>

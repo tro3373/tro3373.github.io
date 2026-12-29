@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>signal on tac lifelog</title>
+    <link>https://tro3373.github.io/tags/signal/</link>
+    <description>Recent content in signal on tac lifelog</description>
+    <image>
+      <title>tac lifelog</title>
+      <url>https://tro3373.github.io/favicon.png</url>
+      <link>https://tro3373.github.io/favicon.png</link>
+    </image>
+    <generator>Hugo</generator>
+    <language>ja</language>
+    <lastBuildDate>Thu, 17 Dec 2026 21:34:30 +0900</lastBuildDate>
+    <atom:link href="https://tro3373.github.io/tags/signal/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>pkill -f は自分を起動したシェルも止める</title>
+      <link>https://tro3373.github.io/posts/2026/2026-12-16-shell-signals-and-process-groups/</link>
+      <pubDate>Wed, 16 Dec 2026 13:41:16 +0900</pubDate>
+      <guid>https://tro3373.github.io/posts/2026/2026-12-16-shell-signals-and-process-groups/</guid>
+      <description>&lt;p&gt;シグナルは、動いているプロセスに「止まれ」などの合図を送る OS の仕組み。端末の Ctrl-C も、&lt;code&gt;kill&lt;/code&gt; や &lt;code&gt;pkill&lt;/code&gt; も、シグナルを送っている。
+シグナルは、止めたい相手のほかにも届くことがある。この記事では、シェルからプロセスを起動して止めるときの落とし穴を、動く最小の例とその出力で示す。&lt;/p&gt;
+&lt;p&gt;以下は GNU bash 5.3.20 / procps-ng 4.0.7 (&lt;code&gt;pkill&lt;/code&gt; と &lt;code&gt;pgrep&lt;/code&gt;) / GNU coreutils 9.12 (&lt;code&gt;timeout&lt;/code&gt;) / util-linux 2.42.4 (&lt;code&gt;setsid&lt;/code&gt;) / Python 3.14.10 / Go 1.27.3 / Linux x86_64 で実測した。&lt;/p&gt;
+&lt;h2 id=&#34;まずシグナルとプロセスグループの基本的な使い方&#34;&gt;まず、シグナルとプロセスグループの基本的な使い方&lt;/h2&gt;
+&lt;h3 id=&#34;プロセスを起動してkill-で止める&#34;&gt;プロセスを起動して、&lt;code&gt;kill&lt;/code&gt; で止める&lt;/h3&gt;
+&lt;p&gt;次の内容を &lt;code&gt;kill.sh&lt;/code&gt; に書き、&lt;code&gt;bash kill.sh&lt;/code&gt; で実行する。&lt;/p&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-bash&#34; data-lang=&#34;bash&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;sleep &lt;span class=&#34;m&#34;&gt;100&lt;/span&gt; &lt;span class=&#34;p&#34;&gt;&amp;amp;&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;nv&#34;&gt;pid&lt;/span&gt;&lt;span class=&#34;o&#34;&gt;=&lt;/span&gt;&lt;span class=&#34;nv&#34;&gt;$!&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;nb&#34;&gt;kill&lt;/span&gt; &lt;span class=&#34;s2&#34;&gt;&amp;#34;&lt;/span&gt;&lt;span class=&#34;nv&#34;&gt;$pid&lt;/span&gt;&lt;span class=&#34;s2&#34;&gt;&amp;#34;&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;nb&#34;&gt;wait&lt;/span&gt; &lt;span class=&#34;s2&#34;&gt;&amp;#34;&lt;/span&gt;&lt;span class=&#34;nv&#34;&gt;$pid&lt;/span&gt;&lt;span class=&#34;s2&#34;&gt;&amp;#34;&lt;/span&gt;
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;nb&#34;&gt;echo&lt;/span&gt; &lt;span class=&#34;s2&#34;&gt;&amp;#34;rc=&lt;/span&gt;&lt;span class=&#34;nv&#34;&gt;$?&lt;/span&gt;&lt;span class=&#34;s2&#34;&gt;&amp;#34;&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-text&#34; data-lang=&#34;text&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;rc=143&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;code&gt;&amp;amp;&lt;/code&gt; を付けたコマンドは background で動く。シェルは終わりを待たずに次の行へ進む。&lt;code&gt;&amp;amp;&lt;/code&gt; を付けないコマンドは foreground で動き、シェルは終わるまで待つ&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;$!&lt;/code&gt; には、最後に &lt;code&gt;&amp;amp;&lt;/code&gt; で起動したプロセスの PID (プロセスの番号) が入る&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;kill &amp;lt;PID&amp;gt;&lt;/code&gt; は、そのプロセスにシグナルを送る。何も指定しなければ SIGTERM を送る。&lt;code&gt;kill -INT &amp;lt;PID&amp;gt;&lt;/code&gt; のように、送るシグナルを選べる&lt;/li&gt;
+&lt;li&gt;&lt;code&gt;wait &amp;lt;PID&amp;gt;&lt;/code&gt; は、そのプロセスが終わるのを待ち、その終了コードを返す&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;シグナルで止まったプロセスの終了コードは 128 + シグナル番号。SIGTERM は 15 番なので 143 になる。SIGINT (2 番) は 130、SIGKILL (9 番) は 137 になる。&lt;/p&gt;</description>
+    </item>
+  </channel>
+</rss>

@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>coreutils on tac lifelog</title>
+    <link>https://tro3373.github.io/tags/coreutils/</link>
+    <description>Recent content in coreutils on tac lifelog</description>
+    <image>
+      <title>tac lifelog</title>
+      <url>https://tro3373.github.io/favicon.png</url>
+      <link>https://tro3373.github.io/favicon.png</link>
+    </image>
+    <generator>Hugo</generator>
+    <language>ja</language>
+    <lastBuildDate>Thu, 24 Dec 2026 13:35:59 +0900</lastBuildDate>
+    <atom:link href="https://tro3373.github.io/tags/coreutils/index.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>mv -n は移動しなくても終了コード 0 を返す</title>
+      <link>https://tro3373.github.io/posts/2026/2026-12-24-gnu-mv-cp-ln-destination-pitfalls/</link>
+      <pubDate>Thu, 24 Dec 2026 13:35:59 +0900</pubDate>
+      <guid>https://tro3373.github.io/posts/2026/2026-12-24-gnu-mv-cp-ln-destination-pitfalls/</guid>
+      <description>&lt;p&gt;&lt;code&gt;mv&lt;/code&gt; はファイルの移動と改名、&lt;code&gt;cp&lt;/code&gt; はコピー、&lt;code&gt;ln&lt;/code&gt; は別のファイルを指すリンクの作成をするコマンド。スクリプトでは、ファイルの仕分けや、作り直したファイルと古いファイルの差し替えによく使う。
+この記事では、3 つのコマンドの基本的な使い方と、スクリプトから使うときの落とし穴を、動く最小の例とその出力で示す。&lt;/p&gt;
+&lt;p&gt;以下は GNU coreutils 9.12 / bash 5.3.20 / Linux x86_64 で実測した。GNU coreutils は、&lt;code&gt;mv&lt;/code&gt; や &lt;code&gt;ls&lt;/code&gt; などの基本的なコマンドをまとめたパッケージ。macOS に入っている &lt;code&gt;mv&lt;/code&gt; は別の実装で、この記事では確かめていない。&lt;/p&gt;
+&lt;h2 id=&#34;まずmvcpln-の基本的な使い方&#34;&gt;まず、mv・cp・ln の基本的な使い方&lt;/h2&gt;
+&lt;h3 id=&#34;移動改名コピー&#34;&gt;移動・改名・コピー&lt;/h3&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-console&#34; data-lang=&#34;console&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; &lt;span class=&#34;nb&#34;&gt;echo&lt;/span&gt; hello &amp;gt; a.txt
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; mv a.txt b.txt
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; cp b.txt c.txt
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; ls
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;b.txt
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;c.txt
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;p&gt;どちらも &lt;code&gt;&amp;lt;元のファイル&amp;gt; &amp;lt;宛先&amp;gt;&lt;/code&gt; の順に書く。&lt;code&gt;mv&lt;/code&gt; は元の名前を残さず、&lt;code&gt;cp&lt;/code&gt; は残す。同じディレクトリの中で &lt;code&gt;mv&lt;/code&gt; を打つと、改名になる。&lt;/p&gt;
+&lt;h3 id=&#34;宛先がディレクトリならその中に入れる&#34;&gt;宛先がディレクトリなら、その中に入れる&lt;/h3&gt;
+&lt;div class=&#34;codeblock hljs&#34;&gt;
+  &lt;div class=&#34;codeblock--bar&#34;&gt;
+    &lt;span class=&#34;codeblock--dots&#34; aria-hidden=&#34;true&#34;&gt;&lt;/span&gt;
+    
+  &lt;/div&gt;&lt;div class=&#34;highlight&#34;&gt;&lt;pre tabindex=&#34;0&#34; class=&#34;chroma&#34;&gt;&lt;code class=&#34;language-console&#34; data-lang=&#34;console&#34;&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; mkdir dir
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; mv b.txt dir
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;gp&#34;&gt;$&lt;/span&gt; ls dir
+&lt;/span&gt;&lt;/span&gt;&lt;span class=&#34;line&#34;&gt;&lt;span class=&#34;cl&#34;&gt;&lt;span class=&#34;go&#34;&gt;b.txt
+&lt;/span&gt;&lt;/span&gt;&lt;/span&gt;&lt;/code&gt;&lt;/pre&gt;&lt;/div&gt;
+&lt;/div&gt;
+&lt;p&gt;宛先の &lt;code&gt;dir&lt;/code&gt; は既にあるディレクトリなので、&lt;code&gt;b.txt&lt;/code&gt; は &lt;code&gt;dir&lt;/code&gt; という名前にはならず、&lt;code&gt;dir/b.txt&lt;/code&gt; に移る。&lt;code&gt;cp&lt;/code&gt; と &lt;code&gt;ln&lt;/code&gt; も宛先を同じように読む。
+&lt;code&gt;-T&lt;/code&gt; を付けると、宛先がディレクトリでも中に入れず、宛先をそのまま置き先の名前として扱う。&lt;/p&gt;</description>
+    </item>
+  </channel>
+</rss>
